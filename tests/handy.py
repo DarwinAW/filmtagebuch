@@ -69,7 +69,7 @@ with sync_playwright() as p:
     g.locator('#fTitle').fill('Erfundener Testfilm Eins'); g.locator('#fSave').tap()
     ok('Fragt nach Ja/Nein', 'Ja oder Nein' in g.locator('#fMsg').inner_text())
     g.locator('#fYes').tap(); g.locator('#fSave').tap(); closed(g); g.set_viewport_size(FULL)
-    ok('Stempel läuft und blockiert nichts', g.locator('.fx.stamped').count() == 1 and hit(g, '#fab')); g.wait_for_timeout(430); shot(g, 'stempel')
+    g.locator('.fx').wait_for(state='attached'); ok('Stempel läuft und blockiert nichts', g.locator('.fx canvas').count() == 2 and hit(g, '#fab')); g.wait_for_timeout(430); shot(g, 'stempel')
     ok('Meldung verdeckt keinen Knopf', hit(g, '#fab') and all(hit(g, f'#tabs [data-v="{v}"]') for v in ('lists', 'review', 'more')))
     ok('Gespeichert mit Rückgängig', toast(g) == 'Gespeichert' and total(g) == 551)
     g.locator('#toastBtn').tap(); g.locator('#toastMsg', has_text='Rückgängig gemacht').wait_for(); ok('Rückgängig', total(g) == 550)
@@ -91,7 +91,7 @@ with sync_playwright() as p:
     g.evaluate("()=>{window._p=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new DOMException('voll','QuotaExceededError')}}")
     g.locator('#fSave').tap(); g.locator('#fMsg').wait_for(); ok('Speicherfehler sichtbar, Eingaben bleiben', 'voll' in g.locator('#fMsg').inner_text() and g.locator('#fTitle').input_value() == title and total(g) == 550)
     g.evaluate("()=>{IDBObjectStore.prototype.put=window._p}"); g.locator('#fSave').dblclick(); closed(g)
-    ok('Ticket-Abriss, Doppeltipp zählt einmal', g.locator('.fx.tear').count() == 1 and total(g) == 551); g.wait_for_timeout(480); shot(g, 'ticketabriss')
+    g.locator('.fx').wait_for(state='attached'); ok('Ticket-Abriss, Doppeltipp zählt einmal', g.locator('.fx canvas').count() == 4 and total(g) == 551); g.wait_for_timeout(480); shot(g, 'ticketabriss')
     ok('Pin für bekannte Stadt automatisch', g.evaluate("async()=>(await import('./js/store.js')).data.venues.find(v=>v.name==='Kino Wolkenheim').lat") == 47.0707)
     g.locator('#fab').tap(); ok('Sofort nächster Film, Animation weg', g.locator('.fx').count() == 0 and g.locator('#sheet').is_visible()); g.locator('#fCancel').tap()
 

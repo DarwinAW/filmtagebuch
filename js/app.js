@@ -1,5 +1,5 @@
 import { $, esc } from './util.js';
-import { t, lang, setLang, deviceLang, applyTexts } from './i18n.js';
+import { t, lang, setLang, deviceLang, applyTexts, withText } from './i18n.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
 import * as lists from './lists.js';
@@ -8,7 +8,7 @@ import * as map from './map.js';
 import * as more from './more.js';
 import * as anim from './anim.js';
 import { reminder } from './archive.js';
-import { live } from './model.js';
+import { live, venueOf, namesOf } from './model.js';
 import { onChange, changed, offerUndo, say, seg, errText, hush } from './ui.js';
 
 const ui = { tab: 'lists', ready: false, loadErr: null, jsErr: null, update: null, install: null };
@@ -102,12 +102,13 @@ async function serviceWorker() {
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); ui.install = e; banners(); });
 addEventListener('appinstalled', () => { ui.install = null; banners(); });
 
+const cinemaLine = e => { const v = venueOf(store.data, e); return v ? v.name : withText(namesOf(store.data, e)); };
 setLang(deviceLang()); applyTexts(document);
 onChange(render);
 lists.init(); map.init(); more.init();
 sheet.init({
   opened: () => { anim.stop(); hush(); },
-  saved: (e, isNew, undo) => { changed(); offerUndo(t(isNew ? 'saved' : 'edited'), undo); if (isNew) { anim.play(e); more.askPersist(); } },
+  saved: (e, isNew, undo) => { changed(); offerUndo(t(isNew ? 'saved' : 'edited'), undo); if (isNew) { anim.play(e, e.cinema ? cinemaLine(e) : ''); more.askPersist(); } },
   deleted: (e, undo) => { changed(); offerUndo(t('deleted'), undo); },
 });
 sheet.followKeyboard();
