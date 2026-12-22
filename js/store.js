@@ -1,11 +1,9 @@
 // Einziger Zugang zum Speicher am Gerät. Die Oberfläche greift nie direkt auf die Datenbank zu.
-// Mini-Test: eigene Datenbank, damit Testfilme nie in die echte „filmtagebuch“ geraten.
-const DB_NAME = 'filmtagebuch-test', DB_VERSION = 1, DRAFT_KEY = DB_NAME + ':entwurf', WAIT_MS = 8000;
-const STORES = ['entries', 'venues', 'people', 'settings'];
+const DB_NAME = 'filmtagebuch', DB_VERSION = 1, DRAFT_KEY = DB_NAME + ':entwurf', WAIT_MS = 8000;
+const DATA = ['entries', 'venues', 'people'], STORES = [...DATA, 'settings'];
 
 export const data = { entries: [], venues: [], people: [], settings: {} };
 let db = null, opening = null;
-
 const fail = (code, e) => Object.assign(new Error((e && e.message) || code), { code });
 
 function open() {
@@ -16,8 +14,8 @@ function open() {
     const timer = setTimeout(() => rej(fail('Timeout')), WAIT_MS);
     const r = indexedDB.open(DB_NAME, DB_VERSION);
     r.onupgradeneeded = () => {
-      for (const s of ['entries', 'venues', 'people']) r.result.createObjectStore(s, { keyPath: 'id' });
-      r.result.createObjectStore('settings', { keyPath: 'key' });
+      for (const s of DATA) r.result.createObjectStore(s, { keyPath: 'id' });
+      r.result.createObjectStore('settings', { keyPath: 'key' }).put({ key: 'schemaVersion', value: DB_VERSION });
       r.result.createObjectStore('draft', { keyPath: 'key' });
     };
     r.onerror = () => { clearTimeout(timer); rej(fail((r.error && r.error.name) || 'Open', r.error)); };
@@ -34,7 +32,7 @@ function open() {
   return opening;
 }
 
-// Führt fn in einem Schreib- oder Lesevorgang aus und meldet erst Erfolg, wenn er wirklich abgeschlossen ist.
+// Führt fn in einem Vorgang aus und meldet erst Erfolg, wenn er wirklich abgeschlossen ist.
 async function run(stores, mode, fn, again) {
   const d = await open();
   try {
@@ -64,7 +62,7 @@ export async function load() {
     for (const s of STORES) tx.objectStore(s).getAll().onsuccess = e => { o[s] = e.target.result; };
     return o;
   });
-  data.entries = got.entries; data.venues = got.venues; data.people = got.people;
+  for (const s of DATA) data[s] = got[s];
   data.settings = Object.fromEntries(got.settings.map(x => [x.key, x.value]));
 }
 
@@ -73,45 +71,45 @@ export async function setSetting(key, value) {
   data.settings[key] = value;
 }
 
-export async function seed(d) {
-  await run(STORES, 'readwrite', tx => {
-    for (const s of ['entries', 'venues', 'people']) d[s].forEach(x => tx.objectStore(s).put(x));
-    tx.objectStore('settings').put({ key: 'seeded', value: true });
-    tx.objectStore('settings').put({ key: 'schemaVersion', value: DB_VERSION });
+// Schreibt geänderte Datensätze in einem Vorgang, ganz oder gar nicht.
+// Ergebnis ist eine Funktion, die alles wieder rückgängig macht.
+export async function commit(change, dropDraft) {
+  const now = new Date().toISOString(), next = {}, undo = {};
+  for (const s of DATA) {
+    next[s] = (change[s] || []).map(x => ({ ...x, updatedAt: now }));
+    undo[s] = next[s].map(x => data[s].find(o => o.id === x.id) || (s === 'entries' ? { ...x, deletedAt: now } : { ...x, active: false }));
+  }
+  const used = DATA.filter(s => next[s].length);
+  if (!used.length) return async () => {};
+  await run(dropDraft ? [...used, 'draft'] : used, 'readwrite', tx => {
+    for (const s of used) next[s].forEach(x => tx.objectStore(s).put(x));
+    if (dropDraft) tx.objectStore('draft').delete('entry');
   });
-  await load();
+  for (const s of used) {
+    const m = new Map(next[s].map(x => [x.id, x]));
+    data[s] = data[s].map(o => { const n = m.get(o.id); m.delete(o.id); return n || o; }).concat([...m.values()]);
+  }
+  if (dropDraft) try { localStorage.removeItem(DRAFT_KEY); } catch (x) { /* Entwurf wird über die ID als erledigt erkannt */ }
+  return () => commit(undo);
 }
 
-function upsert(list, x) {
-  const i = list.findIndex(o => o.id === x.id);
-  if (i < 0) list.push(x); else list[i] = x;
-}
-
-// Film, neue Kinos und neue Personen speichern und den Entwurf löschen: alles in einem Vorgang, ganz oder gar nicht.
-export async function saveEntry(entry, venues, people) {
-  const now = new Date().toISOString(), month = entry.date.slice(0, 7);
-  const old = data.entries.find(e => e.id === entry.id);
-  const seq = old ? old.seq : 1 + data.entries.reduce((m, e) => e.date.startsWith(month) ? Math.max(m, e.seq) : m, 0);
-  const e = { ...entry, seq, createdAt: old ? old.createdAt : now, updatedAt: now, deletedAt: null };
-  const vs = venues.map(v => ({ id: v.id, name: v.name, city: v.city, country: v.country, note: '', lat: null, lon: null, active: true, updatedAt: now }));
-  const ps = people.map(p => ({ id: p.id, name: p.name, active: true, linkedUserId: null, updatedAt: now }));
-  await run(['entries', 'venues', 'people', 'draft'], 'readwrite', tx => {
-    tx.objectStore('entries').put(e);
-    vs.forEach(v => tx.objectStore('venues').put(v));
-    ps.forEach(p => tx.objectStore('people').put(p));
-    tx.objectStore('draft').delete('entry');
+// Ersetzt den ganzen Bestand (Sicherung einspielen), ebenfalls ganz oder gar nicht.
+export async function replaceAll(d) {
+  const before = { entries: data.entries, venues: data.venues, people: data.people };
+  await run(DATA, 'readwrite', tx => {
+    for (const s of DATA) { const o = tx.objectStore(s); o.clear(); d[s].forEach(x => o.put(x)); }
   });
-  upsert(data.entries, e); vs.forEach(v => upsert(data.venues, v)); ps.forEach(p => upsert(data.people, p));
-  try { localStorage.removeItem(DRAFT_KEY); } catch (x) { /* Entwurf wird über die ID als erledigt erkannt */ }
-  return e;
+  for (const s of DATA) data[s] = d[s];
+  return () => replaceAll(before);
 }
 
 // ---------- Entwurf ----------
 // Doppelt gesichert: localStorage schreibt sofort (auch wenn das Handy die App gleich danach beendet),
 // die Datenbank dient als zweite Kopie. Beim Laden gilt die neuere.
 let rev = 0;
+const nextRev = () => rev = Math.max(rev + 1, Date.now());
 export async function saveDraft(d) {
-  const rec = { key: 'entry', rev: rev = Math.max(rev + 1, Date.now()), d };
+  const rec = { key: 'entry', rev: nextRev(), d };
   let ok = false;
   try { localStorage.setItem(DRAFT_KEY, JSON.stringify(rec)); ok = true; } catch (e) { /* zweite Kopie versuchen */ }
   try { await run(['draft'], 'readwrite', tx => { tx.objectStore('draft').put(rec); }); ok = true; } catch (e) { /* unten gemeldet */ }
@@ -126,18 +124,24 @@ export async function loadDraft() {
   } catch (e) { /* nur die erste Kopie */ }
   const r = a && b ? (a.rev >= b.rev ? a : b) : a || b;
   if (!r || !r.d || !r.d.id) return null;
-  if (data.entries.some(e => e.id === r.d.id)) { await clearDraft(); return null; }   // schon gespeichert
+  const e = data.entries.find(x => x.id === r.d.id);
+  const done = r.d.base ? !e || e.deletedAt || e.updatedAt !== r.d.base : !!e;     // schon gespeichert oder inzwischen geändert
+  if (done) { await clearDraft(); return null; }
   return r.d;
 }
 export async function clearDraft() {
   // Sofort als gelöscht vermerken: Die zweite Kopie braucht einen Moment und darf bis dahin nicht zurückkommen.
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ key: 'entry', rev: rev = Math.max(rev + 1, Date.now()), d: null })); } catch (e) { /* egal */ }
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ key: 'entry', rev: nextRev(), d: null })); } catch (e) { /* egal */ }
   try { await run(['draft'], 'readwrite', tx => { tx.objectStore('draft').delete('entry'); }); } catch (e) { /* egal */ }
 }
 
-export async function askPersist() {
+export async function persistState(ask) {
   try {
-    if (!navigator.storage || !navigator.storage.persist) return false;
-    return await navigator.storage.persisted() || await navigator.storage.persist();
-  } catch (e) { return false; }
+    if (!navigator.storage || !navigator.storage.persisted) return null;
+    return await navigator.storage.persisted() || (ask ? await navigator.storage.persist() : false);
+  } catch (e) { return null; }
+}
+// Reste des Mini-Tests entfernen
+export function dropTest() {
+  try { localStorage.removeItem('filmtagebuch-test:entwurf'); indexedDB.deleteDatabase('filmtagebuch-test'); } catch (e) { /* egal */ }
 }

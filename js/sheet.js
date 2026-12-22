@@ -1,34 +1,16 @@
 import { $, esc, norm, clean, today, validDate, uid } from './util.js';
-import { t, fmtDate, withText, lang } from './i18n.js';
+import { t, fmtDate, withText } from './i18n.js';
 import { countryName, countryOptions, deviceCountry } from './countries.js';
 import * as store from './store.js';
+import { titleIndex, rank, seqFor } from './model.js';
+import { placed } from './cities.js';
+import { layers, show, errText } from './ui.js';
 
-let F = null, busy = false, onSaved = () => {}, titles = new Map(), order = { venues: [], people: [] };
+let F = null, busy = false, hooks = {}, titles = new Map(), order = { venues: [], people: [] };
 const KINDS = { venue: 'venues', person: 'people' };
 
 export const isOpen = () => !!F;
 
-/* ---------- Auswertung der Historie (einmal beim Öffnen) ---------- */
-function indexTitles() {
-  titles = new Map();
-  const live = store.data.entries.filter(e => !e.deletedAt).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.seq - b.seq);
-  for (const e of live) {
-    const k = norm(e.title), o = titles.get(k) || { n: 0 };
-    o.n++; o.title = e.title; o.date = e.date; titles.set(k, o);
-  }
-}
-// Zuerst die zwei zuletzt genutzten, danach nach Häufigkeit
-function rank(list, idsOf) {
-  const use = new Map(list.filter(x => x.active).map(x => [x.id, { x, n: 0, last: '' }]));
-  for (const e of store.data.entries) {
-    if (e.deletedAt || !e.cinema) continue;
-    for (const id of idsOf(e)) { const u = use.get(id); if (u) { u.n++; const k = e.date + String(e.seq).padStart(5, '0'); if (k > u.last) u.last = k; } }
-  }
-  const all = [...use.values()];
-  const recent = all.filter(u => u.n).sort((a, b) => a.last < b.last ? 1 : -1).slice(0, 2);
-  const rest = all.filter(u => !recent.includes(u)).sort((a, b) => b.n - a.n || a.x.name.localeCompare(b.x.name, lang()));
-  return recent.concat(rest).map(u => u.x);
-}
 const allOf = kind => order[KINDS[kind]].concat(kind === 'venue' ? F.newVenues : F.newPeople);
 const byId = (kind, id) => allOf(kind).find(x => x.id === id) || store.data[KINDS[kind]].find(x => x.id === id);
 const isOn = (kind, id) => kind === 'venue' ? F.venueId === id : F.personIds.includes(id);
@@ -38,7 +20,8 @@ function toggle(kind, id) {
 }
 
 /* ---------- Entwurf ---------- */
-const isEmpty = () => !F.title.trim() && F.isNew === null && !F.cinema && F.date === F.date0 && !F.picker;
+const content = f => JSON.stringify([f.title, f.isNew, f.date, f.cinema, f.venueId, f.personIds, f.picker]);
+const isEmpty = () => content(F) === F.start;       // nichts eingetragen bzw. nichts geändert
 function touch() {
   if (!F || busy) return;
   if (isEmpty()) { store.clearDraft(); return; }
@@ -50,25 +33,36 @@ function msg(el, text) { el.textContent = text || ''; el.hidden = !text; }
 export function open(draft) {
   if (F) return;
   const d = today();
-  F = draft || { id: uid(), title: '', date: d, date0: d, isNew: null, known: false, cinema: false, venueId: null, personIds: [], newVenues: [], newPeople: [], picker: null };
+  F = draft || { id: uid(), base: null, title: '', date: d, isNew: null, known: false, cinema: false, venueId: null, personIds: [], newVenues: [], newPeople: [], picker: null };
+  if (!draft) F.start = content(F);
   busy = false;
-  indexTitles();
-  order = { venues: rank(store.data.venues, e => e.venueId ? [e.venueId] : []), people: rank(store.data.people, e => e.personIds) };
-  $('#fTitle').value = F.title; $('#fDate').value = F.date;
+  titles = titleIndex(store.data, F.id);
+  order = { venues: rank(store.data, 'venues'), people: rank(store.data, 'people') };
+  $('#fHead').textContent = t(F.base ? 'editFilm' : 'fTitle');
+  $('#fTitle').value = F.title; $('#fDelete').hidden = !F.base; renderDate();
   $('#fSave').disabled = false; $('#fSave').textContent = t('save');
   msg($('#fMsg'), '');
   buildChips('venue'); buildChips('person');
   renderTitle(); renderCinema();
-  $('#sheetScroll').scrollTop = 0;
-  $('#sheet').hidden = false; $('#home').inert = true; document.body.classList.add('locked');
+  show('sheet', true); $('#sheetScroll').scrollTop = 0;
+  if (hooks.opened) hooks.opened();
   if (F.picker) showPicker();
   else if (!draft) $('#fTitle').focus();
+}
+export function edit(e) {
+  if (F || !e) return;
+  const f = { id: e.id, base: e.updatedAt, title: e.title, date: e.date, isNew: e.isNew, known: true, cinema: e.cinema, venueId: e.venueId, personIds: e.personIds.slice(), newVenues: [], newPeople: [], picker: null };
+  f.start = content(f); open(f);
 }
 function close() {
   F = null; busy = false;
   if (document.activeElement) document.activeElement.blur();
-  $('#picker').hidden = true; $('#sheet').hidden = true; $('#sheet').inert = false;
-  $('#home').inert = false; document.body.classList.remove('locked');
+  $('#picker').hidden = true; $('#sheet').hidden = true; layers();
+}
+// Alte Einträge haben nur Monat und Jahr. Der Tag lässt sich ergänzen.
+function renderDate() {
+  const month = F.date.length === 7, i = $('#fDate');
+  i.type = month ? 'month' : 'date'; i.value = F.date; $('#fDay').hidden = !month; $('#fDateHint').hidden = month;
 }
 
 /* ---------- Anzeige ---------- */
@@ -84,8 +78,8 @@ function renderNew() {
   const known = titles.get(norm(F.title));
   $('#fYes').setAttribute('aria-pressed', F.isNew === true);
   $('#fNo').setAttribute('aria-pressed', F.isNew === false);
-  $('.yn').classList.toggle('ask', F.isNew === null && !!F.title.trim());
-  $('#fNewHint').textContent = known ? t('fNewKnown', fmtDate(known.date)) : '';
+  $('#sheet .yn').classList.toggle('ask', F.isNew === null && !!F.title.trim());
+  $('#fNewHint').textContent = known ? t('fNewKnown', fmtDate(known.last.date)) : '';
 }
 function buildChips(kind) {
   $(kind === 'venue' ? '#fVenues' : '#fPeople').innerHTML = order[KINDS[kind]].slice(0, 4)
@@ -120,12 +114,11 @@ function showPicker() {
     renderList();
   }
   $('#pickScroll').scrollTop = 0;
-  $('#sheet').inert = true; $('#picker').hidden = false;
+  show('picker', true);
 }
 function hidePicker() {
   F.picker = null;
-  if (document.activeElement) document.activeElement.blur();
-  $('#picker').hidden = true; $('#sheet').inert = false;
+  show('picker', false);
   renderCinema(); touch();
 }
 const matches = () => { const q = norm(F.picker.q); return allOf(F.picker.kind).filter(x => norm(x.name + ' ' + (x.city || '')).includes(q)); };
@@ -138,7 +131,8 @@ function renderList() {
 }
 function addPerson() {
   const name = clean(F.picker.q); if (!norm(name)) return;
-  const p = exact('person', name) || { id: uid(), name, active: true };
+  const hidden = store.data.people.find(x => !x.active && norm(x.name) === norm(name));       // früher entfernt: wieder aufnehmen
+  const p = exact('person', name) || { id: uid(), linkedUserId: null, ...hidden, name, active: true };
   if (!allOf('person').includes(p)) F.newPeople.push(p);
   if (!isOn('person', p.id)) toggle('person', p.id);
   F.picker.q = ''; $('#pQ').value = '';
@@ -155,7 +149,10 @@ function applyVenue() {
   const same = allOf('venue').find(x => x.city && norm(x.city) === norm(typed));       // „wien“ → „Wien“
   const city = same ? same.city : typed;
   let v = allOf('venue').find(x => norm(x.name) === norm(name) && norm(x.city) === norm(city));
-  if (!v) { v = { id: uid(), name, city, country: f.country, active: true }; F.newVenues.push(v); }
+  if (!v) {
+    const hidden = store.data.venues.find(x => !x.active && norm(x.name) === norm(name) && norm(x.city) === norm(city));
+    v = placed({ id: uid(), note: '', ...hidden, name, city, country: f.country, active: true }, hidden); F.newVenues.push(v);
+  }
   F.venueId = v.id;
   hidePicker();
 }
@@ -163,45 +160,52 @@ function applyVenue() {
 /* ---------- Speichern ---------- */
 async function save() {
   if (!F || busy) return;
-  const start = performance.now(), out = $('#fMsg');
-  const stop = text => { msg(out, text); $('#sheetScroll').scrollTop = 0; };
+  const stop = text => { msg($('#fMsg'), text); $('#sheetScroll').scrollTop = 0; };
   let title = clean(F.title);
   if (!title) return stop(t('errTitle'));
   if (F.isNew === null) return stop(t('errNew'));
-  if (!validDate(F.date)) return stop(t('errDate'));
+  if (!(F.date.length === 7 ? validDate(F.date + '-01') : validDate(F.date))) return stop(t('errDate'));
   const known = titles.get(norm(title)); if (known && norm(title)) title = known.title;
   const cinema = F.cinema, venueId = cinema ? F.venueId : null, personIds = cinema ? F.personIds.slice() : [];
-  msg(out, ''); busy = true; $('#fSave').disabled = true; $('#fSave').textContent = t('saving');
-  try {
-    const e = await store.saveEntry({ id: F.id, title, date: F.date, isNew: F.isNew, cinema, venueId, personIds },
-      F.newVenues.filter(v => v.id === venueId), F.newPeople.filter(p => personIds.includes(p.id)));
-    close();
-    onSaved(e, performance.now() - start);
-  } catch (e) {
-    busy = false; $('#fSave').disabled = false; $('#fSave').textContent = t('save');
-    stop(e.code === 'QuotaExceededError' ? t('errFull') : t('errSave', e.code || e.name));
-    touch();
+  const old = F.base ? store.data.entries.find(e => e.id === F.id) : null, now = new Date().toISOString();
+  const entry = { id: F.id, title, date: F.date, seq: old && old.date === F.date ? old.seq : seqFor(store.data, F.date, F.id), isNew: F.isNew, cinema, venueId, personIds, createdAt: old ? old.createdAt : now, updatedAt: now, deletedAt: null };
+  await write({ entries: [entry], venues: F.newVenues.filter(v => v.id === venueId), people: F.newPeople.filter(p => personIds.includes(p.id)) }, undo => hooks.saved(entry, !old, undo));
+}
+async function remove() {
+  const old = store.data.entries.find(e => e.id === F.id);
+  if (old) await write({ entries: [{ ...old, deletedAt: new Date().toISOString() }] }, undo => hooks.deleted(old, undo));
+}
+async function write(change, done) {
+  const b = $('#fSave'); msg($('#fMsg'), ''); busy = true; b.disabled = true; b.textContent = t('saving');
+  let undo;
+  try { undo = await store.commit(change, true); }
+  catch (e) {
+    busy = false; b.disabled = false; b.textContent = t('save');
+    msg($('#fMsg'), errText(e)); touch(); return;
   }
+  close(); done(undo);
 }
 
 /* ---------- Bedienung: jeder Knopf wird genau einmal verbunden ---------- */
-export function init(savedCallback) {
-  onSaved = savedCallback;
+export function init(h) {
+  hooks = h;
   const on = (sel, ev, fn) => $(sel).addEventListener(ev, e => { if (F && !busy) fn(e); });
 
   on('#fTitle', 'input', e => {
     F.title = e.target.value;
     const known = titles.has(norm(F.title)) && !!norm(F.title);
-    if (known && !F.known) F.isNew = false;
-    else if (!known && F.known) F.isNew = null;
-    if (!F.title.trim()) F.isNew = null;
+    if (!F.base) {
+      if (known && !F.known) F.isNew = false;
+      else if (!known && F.known) F.isNew = null;
+      if (!F.title.trim()) F.isNew = null;
+    }
     F.known = known;
     msg($('#fMsg'), ''); renderTitle(); touch();
   });
   on('#fTitle', 'keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } });
   on('#fSug', 'click', e => {
     const b = e.target.closest('[data-title]'); if (!b) return;
-    F.title = b.dataset.title; F.known = true; F.isNew = false;
+    F.title = b.dataset.title; F.known = true; if (!F.base) F.isNew = false;
     $('#fTitle').value = F.title; $('#fTitle').blur();
     msg($('#fMsg'), ''); renderTitle(); touch();
   });
@@ -216,6 +220,8 @@ export function init(savedCallback) {
     on(sel, 'click', () => { F.picker = { kind, q: '', form: null }; showPicker(); touch(); });
   on('#fCancel', 'click', () => { store.clearDraft(); close(); });
   $('#fSave').addEventListener('click', save);
+  on('#fDelete', 'click', remove);
+  on('#fDay', 'click', () => { F.date += '-01'; renderDate(); msg($('#fMsg'), ''); touch(); });
 
   on('#pQ', 'input', e => { F.picker.q = e.target.value; renderList(); touch(); });
   on('#pQ', 'keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } });

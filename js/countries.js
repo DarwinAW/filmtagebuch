@@ -12,6 +12,7 @@ export function countryName(code) {
     try { cache[l] = new Intl.DisplayNames([l === 'de' ? 'de-AT' : 'en'], { type: 'region' }); }
     catch (e) { cache[l] = { of: c => c }; }
   }
+  if (code === 'US' && l === 'de') return 'USA';
   try { return code ? cache[l].of(code) || code : ''; } catch (e) { return code; }
 }
 export function countryOptions() {
@@ -24,4 +25,10 @@ export function deviceCountry() {
     if (m && CODES.includes(m[1])) return m[1];
   }
   return '';
+}
+// Name in beiden Sprachen, damit die Suche „Austria“ und „Österreich“ findet
+const both = new Map();
+export function countryNames(code) {
+  if (!both.has(code)) both.set(code, ['de-AT', 'en'].map(l => { try { return new Intl.DisplayNames([l], { type: 'region' }).of(code) || code; } catch (e) { return code; } }).concat(code === 'US' ? ['USA'] : []));
+  return both.get(code);
 }

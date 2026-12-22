@@ -5,6 +5,7 @@ let cur = 'en';
 
 export const lang = () => cur;
 export const deviceLang = () => /^de\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'de' : 'en';
+export const fmtNum = n => n.toLocaleString(cur === 'de' ? 'de-AT' : 'en');
 export function setLang(l) { cur = ALL[l] ? l : 'en'; document.documentElement.lang = cur; }
 
 export function t(key, ...args) {
@@ -20,6 +21,11 @@ export function applyTexts(root) {
 export function fmtDate(date) {
   const m = t('months')[+date.slice(5, 7) - 1], y = date.slice(0, 4);
   return date.length > 7 ? t('dateFull', +date.slice(8, 10), m, y) : m + ' ' + y;
+}
+// Ohne Jahr, für Kinoliste und Export
+export function fmtDay(date) {
+  const m = t('months')[+date.slice(5, 7) - 1];
+  return date.length > 7 ? t('dateShort', +date.slice(8, 10), m) : m;
 }
 export function withText(names) {
   if (!names.length) return t('alone');
