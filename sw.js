@@ -5,8 +5,8 @@ const PREFIX = 'filmtagebuch-';            // andere Apps unter derselben Adress
 const CACHE = PREFIX + self.APP_VERSION;
 const FILES = [
   './', 'manifest.webmanifest',
-  'css/fonts.css', 'css/app.css',
-  'js/version.js', 'js/app.js', 'js/sheet.js', 'js/store.js', 'js/i18n.js', 'js/util.js',
+  'css/fonts.css', 'css/themes.css', 'css/app.css',
+  'js/version.js', 'js/theme.js', 'js/app.js', 'js/sheet.js', 'js/store.js', 'js/i18n.js', 'js/util.js',
   'js/countries.js', 'js/ui.js', 'js/model.js', 'js/lists.js', 'js/review.js', 'js/map.js', 'js/more.js',
   'js/archive.js', 'js/anim.js', 'js/cities.js', 'js/geodata.js', 'js/lang/de.js', 'js/lang/en.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/paper.png',

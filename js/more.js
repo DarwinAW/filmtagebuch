@@ -21,6 +21,7 @@ export function render() {
   const p = rank(D, 'people').map(x => row('person', x)).join('');
   paint($('#moreBody'),
     card('language', seg('lang', [['de', 'Deutsch'], ['en', 'English']], lang())) +
+    card('colors', `<div class="themes">${self.THEME.LIST.map(id => `<button type="button" class="theme" data-theme="${id}" data-act="theme" data-v="${id}" aria-pressed="${self.THEME.get() === id}"><i aria-hidden="true"></i><span>${esc(t('themes')[id])}</span><b aria-hidden="true"></b></button>`).join('')}</div>`) +
     card('backup', `<p>${esc(backup.lastText())} ${esc(t('nFilmsStored', all.length))}</p><button type="button" class="btn primary block" data-act="backup"${D.entries.length ? '' : ' disabled'}>${esc(t('backupNow'))}</button><button type="button" class="btn block" data-act="restore">${esc(t('restore'))}</button>
       <p class="muted small">${esc(t('backupHint'))}</p><p class="muted small">${esc(t(persist === true ? 'persistYes' : persist === false ? 'persistNo' : 'persistUnknown'))}</p>`) +
     card('textExport', seg('exmode', [['all', t('all')], ['new', t('new')], ['cinema', t('cinema')]], S.mode) + chips('exyear', ys.map(y => [y, y]), S.year) + `<textarea class="txt area" id="exText" readonly aria-label="${esc(t('textExport'))}">${esc(exportText(D, S.mode, S.year))}</textarea><button type="button" class="btn block" data-act="copy">${esc(t('copy'))}</button>`) +

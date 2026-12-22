@@ -22,3 +22,8 @@ export function uid() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
 }
+// Farben der gewählten Farbwelt für alles, was gezeichnet wird (Karte, Plakat, Animation)
+export function palette() {
+  const c = getComputedStyle(document.documentElement), get = n => c.getPropertyValue('--' + n).trim();
+  return { bg: get('bg'), field: get('field'), ink: get('ink'), muted: get('muted'), main: get('main'), bright: get('bright'), ticket: get('ticket'), visited: get('visited'), fiber: get('fiber'), inkA: a => `rgba(${get('inkc')},${a})`, mainA: a => `rgba(${get('mainc')},${a})` };
+}

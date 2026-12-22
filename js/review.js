@@ -1,4 +1,4 @@
-import { $, esc, today } from './util.js';
+import { $, esc, today, palette } from './util.js';
 import { t, lang, fmtNum } from './i18n.js';
 import * as store from './store.js';
 import { statsOf, period, years, nthMap, tags, live, dayOf } from './model.js';
@@ -50,14 +50,14 @@ export async function posterCanvas() {
   const P = current(), st = statsOf(D, P.arr), nth = nthMap(D);
   try { await Promise.all(['120px "Abril Fatface"', '600 36px Oswald', '500 36px Oswald'].map(f => document.fonts.load(f, P.label + 'ÄÖÜäöüß×'))); } catch (e) { /* Ersatzschrift */ }
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const SERIF = '"Abril Fatface", Georgia, serif', SANS = 'Oswald, "Arial Narrow", sans-serif', INK = '#1A1714', RED = '#A62B1D', PAPER = '#EFE5D5', MUTED = '#5E5346';
+  const SERIF = '"Abril Fatface", Georgia, serif', SANS = 'Oswald, "Arial Narrow", sans-serif', C = palette(), INK = C.ink, RED = C.main, PAPER = C.bg, MUTED = C.muted;
   const text = (s, px, py, font, color) => { x.font = font; x.fillStyle = color; x.fillText(s, px, py); };
   const fit = (s, size, font, max) => { while (size > 18) { x.font = font(size); if (x.measureText(s).width <= max) break; size -= 4; } return font(size); };
   const clip = (s, max) => { if (x.measureText(s).width <= max) return s; while (s.length > 1 && x.measureText(s + '…').width > max) s = s.slice(0, -1); return s.trimEnd() + '…'; };
   x.fillStyle = PAPER; x.fillRect(0, 0, W, H); x.fillStyle = RED; x.fillRect(40, 40, W - 80, 280);
   x.strokeStyle = INK; x.lineWidth = 6; x.strokeRect(40, 40, W - 80, H - 80); x.lineWidth = 2; x.strokeRect(56, 56, W - 112, H - 112);
   x.textAlign = 'center';
-  text(t('presents'), W / 2, 122, `600 30px ${SANS}`, '#D4A337');
+  text(t('presents'), W / 2, 122, `600 30px ${SANS}`, C.bright);
   text(P.label, W / 2, 262, fit(P.label, 124, s => `${s}px ${SERIF}`, W - 200), PAPER);
   text(fmtNum(st.total), W / 2, 580, `300px ${SERIF}`, RED);
   text(t('filmWord', st.total).toLocaleUpperCase(lang()), W / 2, 646, `500 42px ${SANS}`, INK);

@@ -1,5 +1,5 @@
 // Kinokarte: Vorschau im Rückblick, Karte im Vollbild, Ort eines Kinos setzen. Rechnung und Aussehen wie in der ersten App.
-import { $, esc, norm } from './util.js';
+import { $, esc, norm, palette } from './util.js';
 import { t, fmtDate, fmtNum, withText } from './i18n.js';
 import * as store from './store.js';
 import { GEO } from './geodata.js';
@@ -84,8 +84,8 @@ function draw() {
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, M.cv.width, M.cv.height);
   x.setTransform(d * k, 0, 0, d * k, d * (M.w / 2 - v.x * k), d * (M.h / 2 - v.y * k));
   const x0 = v.x - M.w / 2 / k, x1 = v.x + M.w / 2 / k, y0 = v.y - M.h / 2 / k, y1 = v.y + M.h / 2 / k, inView = b => b[2] >= x0 && b[0] <= x1 && b[3] >= y0 && b[1] <= y1;
-  const list = g.c.filter(c => c.code !== 'AT' && inView(c.bb)), PAPER = '#EFE5D5', GOLD = '#E8CB82';
-  x.lineJoin = 'round'; x.strokeStyle = '#1A1714'; x.lineWidth = .7 / k;
+  const list = g.c.filter(c => c.code !== 'AT' && inView(c.bb)), PAPER = M.C.bg, GOLD = M.C.visited;
+  x.lineJoin = 'round'; x.strokeStyle = M.C.ink; x.lineWidth = .7 / k;
   for (const c of list) { x.fillStyle = M.visited.has(c.code) ? GOLD : PAPER; x.fill(c.p); }
   list.forEach(c => x.stroke(c.p));
   if (inView(A.border.bb)) {
@@ -203,7 +203,7 @@ function viewFor(mode) {
 // p: {id, name} setzt den Ort eines Kinos, sonst normale Ansicht
 export function open(p) {
   try { geo(); } catch (e) { say(t('mapFail'), { err: true }); return; }
-  M.open = true; M.pick = p || null; M.panel = null; M.lastTap = null; M.v = null; show('mapWrap', true);
+  M.open = true; M.C = palette(); M.pick = p || null; M.panel = null; M.lastTap = null; M.v = null; show('mapWrap', true);
   refresh(); if (!p) M.mode = M.cities.length && !M.cities.some(c => c.code === 'AT') ? 'world' : 'at'; else M.mode = ''; nav(); measure();
   let to = viewFor(M.mode === 'world' ? 'world' : 'at');
   if (p) {

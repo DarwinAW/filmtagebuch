@@ -2,7 +2,9 @@
 // Alle Teile werden vorab als fertige Bilder gezeichnet. Bewegt werden nur Lage und Deckkraft, das übernimmt der Grafikchip.
 import { t, fmtDate } from './i18n.js';
 
-const INK = '#1A1714', RED = '#A62B1D', MUTED = '#5E5346', TICKET = '#F1D9B5', PAPER = '#FBF6EC', PAD = 34, DUR = 980;
+import { palette } from './util.js';
+const PAD = 34, DUR = 980;
+let C = null;                                      // Farben der gewählten Farbwelt
 const MAST = '"Abril Fatface", Georgia, serif', HEAD = '"Playfair Display", Georgia, serif', LABEL = 'Oswald, "Arial Narrow", sans-serif', BODY = '"Libre Baskerville", Georgia, serif';
 let box = null, run = 0, full = 0;
 const height = () => (window.visualViewport ? visualViewport.height : innerHeight);
@@ -14,6 +16,7 @@ export function stop() { run++; if (box) box.remove(); box = null; }
 export async function play(e, line) {
   stop();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  C = palette();
   const me = run, frame = () => new Promise(r => requestAnimationFrame(r));
   // Erst wenn die Tastatur ganz zu ist, sonst verrutscht das Bild mitten in der Bewegung
   for (const t0 = performance.now(); height() < full - 90 && performance.now() - t0 < 450;) await frame();
@@ -47,12 +50,12 @@ const inOut = (ms, r) => { const a = out(part(ms, 0, 260)), b = into(part(ms, 78
 
 function card(stage, w, h, e) {
   layer(stage, w, h, x => {
-    sheet(x, () => { x.beginPath(); x.rect(0, 0, w, h); }, PAPER, w, h);
-    x.strokeStyle = INK; x.lineWidth = 1.5; x.strokeRect(8.5, 8.5, w - 17, h - 17); x.lineWidth = .75; x.strokeRect(12, 12, w - 24, h - 24);
-    label(x, 'FILMTAGEBUCH', w / 2, 34, 12, RED, 'center', '4px');
-    x.fillStyle = INK; x.fillRect(26, 43, w - 52, 2.5); x.fillRect(26, 47.5, w - 52, .8);
+    sheet(x, () => { x.beginPath(); x.rect(0, 0, w, h); }, C.field, w, h);
+    x.strokeStyle = C.ink; x.lineWidth = 1.5; x.strokeRect(8.5, 8.5, w - 17, h - 17); x.lineWidth = .75; x.strokeRect(12, 12, w - 24, h - 24);
+    label(x, 'FILMTAGEBUCH', w / 2, 34, 12, C.main, 'center', '4px');
+    x.fillStyle = C.ink; x.fillRect(26, 43, w - 52, 2.5); x.fillRect(26, 47.5, w - 52, .8);
     const y = title(x, e.title, 26, 74, w - 52, 25, 2);
-    x.font = `italic 400 13.5px ${BODY}`; x.fillStyle = MUTED; x.fillText(fmtDate(e.date), 26, y + 4);
+    x.font = `italic 400 13.5px ${BODY}`; x.fillStyle = C.muted; x.fillText(fmtDate(e.date), 26, y + 4);
   });
   const mw = 150, mh = 54, mark = layer(stage, mw, mh, x => stampMark(x, mw, mh, t('stamp').toUpperCase()), w - mw - 18, h - mh - 22);
   const HIT = 420;
@@ -69,27 +72,27 @@ function ticket(stage, w, h, e, line) {
   const stubPath = x => { x.beginPath(); x.moveTo(0, h); notch(x, 0, h, 0, -1); seam.forEach(p => x.lineTo(...p)); x.closePath(); };
   const mainPath = x => { x.beginPath(); x.moveTo(w, 0); notch(x, w, 0, h, 1); seam.slice().reverse().forEach(p => x.lineTo(...p)); x.closePath(); };
   const face = (x, path) => {
-    sheet(x, () => path(x), TICKET, w, h, true);
+    sheet(x, () => path(x), C.ticket, w, h, true);
     x.save(); path(x); x.clip();
-    x.fillStyle = 'rgba(166,43,29,.055)'; for (let i = 0; i < w; i += 6) x.fillRect(i, 0, 2, h);
-    x.strokeStyle = INK; x.lineWidth = 1.5; x.strokeRect(11, 9, w - 22, h - 18);
+    x.fillStyle = C.mainA(.055); for (let i = 0; i < w; i += 6) x.fillRect(i, 0, 2, h);
+    x.strokeStyle = C.ink; x.lineWidth = 1.5; x.strokeRect(11, 9, w - 22, h - 18);
     // Gerissene Papierfasern und halbe Lochung an der Kante
-    x.beginPath(); seam.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.strokeStyle = '#FFF6E2'; x.lineWidth = 4; x.stroke();
-    x.fillStyle = 'rgba(26,23,20,.72)'; for (let y = 7; y < h; y += 9) { x.beginPath(); x.arc(P, y, 1.7, 0, 7); x.fill(); }
+    x.beginPath(); seam.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.strokeStyle = C.fiber; x.lineWidth = 4; x.stroke();
+    x.fillStyle = C.inkA(.72); for (let y = 7; y < h; y += 9) { x.beginPath(); x.arc(P, y, 1.7, 0, 7); x.fill(); }
   };
-  const shade = path => layer(stage, w, h, x => { x.shadowColor = 'rgba(26,23,20,.42)'; x.shadowBlur = 20 * x.dpr; x.shadowOffsetY = 9 * x.dpr; x.fillStyle = INK; x.globalAlpha = .9; path(x); x.fill(); });
+  const shade = path => layer(stage, w, h, x => { x.shadowColor = C.inkA(.42); x.shadowBlur = 20 * x.dpr; x.shadowOffsetY = 9 * x.dpr; x.fillStyle = C.ink; x.globalAlpha = .9; path(x); x.fill(); });
   const s1 = shade(mainPath), s2 = shade(stubPath);
   const main = layer(stage, w, h, x => {
     face(x, mainPath); const L = P + 20, W = w - L - 24;
-    label(x, 'FILMTAGEBUCH', L, 36, 11, RED, 'left', '3px');
+    label(x, 'FILMTAGEBUCH', L, 36, 11, C.main, 'left', '3px');
     const y = title(x, e.title, L, 64, W, 21, 3);
-    x.font = `italic 400 12.5px ${BODY}`; x.fillStyle = MUTED; if (line) x.fillText(clip(x, line, W), L, Math.min(y + 2, h - 24)); x.restore();
+    x.font = `italic 400 12.5px ${BODY}`; x.fillStyle = C.muted; if (line) x.fillText(clip(x, line, W), L, Math.min(y + 2, h - 24)); x.restore();
   });
   const stub = layer(stage, w, h, x => {
     face(x, stubPath); const c = 12 + (P - 16) / 2;
-    label(x, t('admit').toUpperCase(), c, 48, 10.5, MUTED, 'center', '2px');
-    x.textAlign = 'center'; x.fillStyle = RED; x.font = `400 46px ${MAST}`; x.fillText(String(+e.date.slice(8, 10) || '–'), c, 98);
-    label(x, t('monthsShort')[+e.date.slice(5, 7) - 1].toUpperCase(), c, 122, 16, INK, 'center', '2px'); x.restore();
+    label(x, t('admit').toUpperCase(), c, 48, 10.5, C.muted, 'center', '2px');
+    x.textAlign = 'center'; x.fillStyle = C.main; x.font = `400 46px ${MAST}`; x.fillText(String(+e.date.slice(8, 10) || '–'), c, 98);
+    label(x, t('monthsShort')[+e.date.slice(5, 7) - 1].toUpperCase(), c, 122, 16, C.ink, 'center', '2px'); x.restore();
   });
   const RIP = 470;
   // Der Riss öffnet sich oben, während der Abschnitt unten noch hängt. Dann reißt er los und fällt.
@@ -106,7 +109,7 @@ function layer(stage, w, h, draw, left = 0, top = 0) {
   x.scale(d, d); x.translate(PAD, PAD); x.dpr = d; draw(x); stage.append(c); return c;
 }
 function sheet(x, path, color, w, h, flat) {
-  x.save(); if (!flat) { x.shadowColor = 'rgba(26,23,20,.42)'; x.shadowBlur = 22 * x.dpr; x.shadowOffsetY = 10 * x.dpr; }
+  x.save(); if (!flat) { x.shadowColor = C.inkA(.42); x.shadowBlur = 22 * x.dpr; x.shadowOffsetY = 10 * x.dpr; }
   x.fillStyle = color; path(); x.fill(); x.restore();
   x.save(); path(); x.clip();
   for (let i = 0; i < 420; i++) { x.fillStyle = i % 2 ? 'rgba(120,90,50,.07)' : 'rgba(255,255,255,.22)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 5, .8); }
@@ -120,7 +123,7 @@ function label(x, s, px, py, size, color, align, space) {
 const clip = (x, s, max) => { if (x.measureText(s).width <= max) return s; while (s.length > 1 && x.measureText(s + '…').width > max) s = s.slice(0, -1); return s.trimEnd() + '…'; };
 // Titel in höchstens n Zeilen, bei langen Titeln kleiner. Ergebnis: Grundlinie für die nächste Zeile
 function title(x, s, px, py, max, size, n) {
-  let lines; x.fillStyle = INK; x.textAlign = 'left';
+  let lines; x.fillStyle = C.ink; x.textAlign = 'left';
   for (;; size -= 2) {
     x.font = `900 ${size}px ${HEAD}`; lines = [];
     for (const word of s.toLocaleUpperCase().split(' ')) { const l = lines[lines.length - 1]; if (l != null && x.measureText(l + ' ' + word).width <= max) lines[lines.length - 1] = l + ' ' + word; else lines.push(word); }
@@ -132,7 +135,7 @@ function title(x, s, px, py, max, size, n) {
 }
 // Stempelabdruck mit unregelmäßiger Farbe
 function stampMark(x, w, h, s) {
-  x.strokeStyle = RED; x.fillStyle = RED; x.globalAlpha = .9; x.lineJoin = 'round';
+  x.strokeStyle = C.main; x.fillStyle = C.main; x.globalAlpha = .9; x.lineJoin = 'round';
   x.lineWidth = 4; x.strokeRect(3, 3, w - 6, h - 6); x.lineWidth = 1.4; x.strokeRect(9, 9, w - 18, h - 18);
   let size = 34; do { x.font = `600 ${size}px ${LABEL}`; if ('letterSpacing' in x) x.letterSpacing = '4px'; size -= 2; } while (x.measureText(s).width > w - 30 && size > 12);
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, w / 2 + 2, h / 2 + 2);

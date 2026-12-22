@@ -51,6 +51,7 @@ const ACTS = {
   edit: id => sheet.edit(store.data.entries.find(e => e.id === id && !e.deletedAt)),
   tab: v => { if (ui.tab === v) { scrollTo(0, 0); return; } ui.tab = v; render(); scrollTo(0, 0); },
   lang: async v => { setLang(v); applyTexts(document); render(); try { await store.setSetting('language', v); } catch (e) { say(errText(e), { err: true }); } },
+  theme: async v => { self.THEME.set(v); render(); try { await store.setSetting('theme', v); } catch (e) { say(errText(e), { err: true }); } },
   mapfix: () => { map.close(); ui.tab = 'more'; render(); $('#venuesCard').scrollIntoView(); },
   retry: () => start(), reload: () => location.reload(),
   update: () => { asked = true; if (ui.update) ui.update.postMessage('update'); },
@@ -75,6 +76,7 @@ async function start() {
   ui.loadErr = null; banners();
   try {
     await store.load(); ui.ready = true;
+    if (store.data.settings.theme) self.THEME.set(store.data.settings.theme);
     const l = store.data.settings.language;
     if (l) { setLang(l); applyTexts(document); } else await store.setSetting('language', lang());
   } catch (e) { if (!ui.ready) ui.loadErr = e.code || e.name; }

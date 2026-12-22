@@ -127,6 +127,10 @@ with sync_playwright() as p:
 
     # Mehr: Kino mit Pin, Person umbenennen, Titel umbenennen, Sicherung, Einspielen
     tab(g, 'more'); g.wait_for_timeout(100); ok('Mehr passt in die Breite', wide(g)); shot(g, 'mehr', True)
+    red = g.evaluate("getComputedStyle(document.querySelector('#fab')).backgroundColor"); g.locator('[data-v="mitternacht"]').tap(); g.wait_for_timeout(150)
+    blue = g.evaluate("getComputedStyle(document.querySelector('#fab')).backgroundColor"); ok('Farbwelt wechselt sofort', red != blue == 'rgb(30, 60, 112)')
+    c.close(); c, g = start(); ok('Farbwelt bleibt nach Neustart', g.evaluate("document.documentElement.dataset.theme") == 'mitternacht' and g.evaluate("document.querySelector('meta[name=theme-color]').content") == '#E3E8ED')
+    g.evaluate("localStorage.clear()"); g.reload(); g.wait_for_selector('html[data-ready]'); ok('Farbwelt auch ohne schnelle Kopie', g.evaluate("document.documentElement.dataset.theme") == 'mitternacht'); tab(g, 'more'); g.locator('[data-v="kinorot"]').tap(); g.wait_for_timeout(150)
     g.locator('#venuesCard .btn').tap(); g.locator('#veName').fill('Kino Nirgendwo'); g.locator('#veCity').fill('Unbekanntdorf'); g.locator('#veCountry').select_option('AT'); ok('Hinweis unbekannte Stadt', 'kennt die App nicht' in g.locator('#veHint').inner_text()); g.locator('#dMain').tap(); g.locator('#dialog').wait_for(state='hidden')
     g.locator('.vrow', has_text='Kino Nirgendwo').tap(); g.locator('#vePick').tap(); g.wait_for_timeout(200); g.touchscreen.tap(180, 450); g.wait_for_timeout(100); shot(g, 'pin-setzen'); g.locator('[data-act="pickok"]').tap(); g.locator('#toastMsg', has_text='Ort gespeichert').wait_for()
     ok('Pin gesetzt', g.evaluate("async()=>typeof (await import('./js/store.js')).data.venues.find(v=>v.name==='Kino Nirgendwo').lat") == 'number' and g.locator('#dialog').is_hidden() and g.locator('#mapWrap').is_hidden())

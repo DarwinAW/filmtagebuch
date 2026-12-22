@@ -116,6 +116,7 @@ export default {
   takeOver: 'Übernehmen',
   mapFail: 'Die Karte konnte nicht geladen werden. „Nach Ländern“ im Rückblick zeigt dieselben Zahlen.',
 
+  colors: 'Farben', themes: { kinorot: 'Kinorot', mitternacht: 'Mitternacht', programmkino: 'Programmkino', samtvorhang: 'Samtvorhang', stummfilm: 'Stummfilm' },
   language: 'Sprache', backup: 'Sicherung', backupNow: 'Sicherung teilen', backupShort: 'Sichern', restore: 'Sicherung einspielen',
   backupNever: 'Noch keine Sicherung gemacht.',
   backupAge: n => `Letzte Sicherung vor ${n} Tagen.`,

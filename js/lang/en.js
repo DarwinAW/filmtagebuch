@@ -117,6 +117,7 @@ export default {
   takeOver: 'Use this place',
   mapFail: 'The map could not be loaded. “By country” in the review shows the same numbers.',
 
+  colors: 'Colors', themes: { kinorot: 'Theater Red', mitternacht: 'Midnight', programmkino: 'Art House', samtvorhang: 'Velvet Curtain', stummfilm: 'Silent Film' },
   language: 'Language', backup: 'Backup', backupNow: 'Share backup', backupShort: 'Back up', restore: 'Restore backup',
   backupNever: 'No backup made yet.',
   backupAge: n => `Last backup ${n} days ago.`,
