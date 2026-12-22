@@ -44,6 +44,48 @@ export function seqFor(D, date, id) {
   if (a == null && b == null) return 1;
   return b == null ? Math.floor(a) + 1 : a == null ? b - 1 : (a + b) / 2;
 }
+/* ---------- Sicherung mit vorhandenen Filmen zusammenführen ---------- */
+// Nichts Vorhandenes geht verloren. Derselbe Film am selben Tag wird nicht doppelt angelegt.
+export function mergeData(D, F, now) {
+  const join = (mine, theirs, same) => {
+    const out = new Map(mine.map(x => [x.id, x])), ids = new Map();
+    for (const x of theirs) {
+      const hit = out.get(x.id) || [...out.values()].find(y => same(x, y));
+      if (!hit) { out.set(x.id, x); ids.set(x.id, x.id); continue; }
+      ids.set(x.id, hit.id);
+      const next = hit.id === x.id && x.updatedAt > hit.updatedAt ? { ...x } : { ...hit };
+      if ((x.active && !hit.active)) { next.active = true; next.updatedAt = now; }
+      if (next.lat === null && x.lat != null) { next.lat = x.lat; next.lon = x.lon; next.updatedAt = now; }
+      out.set(hit.id, next);
+    }
+    return { list: [...out.values()], ids };
+  };
+  const name = (x, y) => norm(x.name) === norm(y.name), city = (x, y) => name(x, y) && (norm(x.city) === norm(y.city) || !x.city || !y.city);
+  const V = join(D.venues, F.venues, city), P = join(D.people, F.people, name);
+  const out = new Map(D.entries.map(e => [e.id, e])), key = e => norm(e.title) + '|' + e.date + '|' + e.cinema, spare = new Map(), added = new Set();
+  const inFile = new Set(F.entries.map(e => e.id));
+  for (const e of live(D)) if (!inFile.has(e.id)) { const k = key(e); if (!spare.has(k)) spare.set(k, []); spare.get(k).push(e); }
+  let same = 0;
+  for (const f of sorted(F.entries)) {
+    if (f.deletedAt) { if (!out.has(f.id)) out.set(f.id, f); continue; }
+    const e = { ...f, venueId: f.venueId ? V.ids.get(f.venueId) || null : null, personIds: [...new Set(f.personIds.map(id => P.ids.get(id)).filter(Boolean))] }, mine = out.get(f.id);
+    if (mine && !mine.deletedAt) { same++; if (f.updatedAt > mine.updatedAt) out.set(e.id, e); continue; }
+    if (mine) { out.set(e.id, { ...e, updatedAt: now }); added.add(e.id); continue; }     // hier gelöscht, in der Sicherung noch da
+    const twin = spare.get(key(f));
+    if (twin && twin.length) { twin.shift(); same++; continue; }
+    out.set(e.id, e); added.add(e.id);
+  }
+  // Monate mit Filmen aus beiden Beständen neu reihen: die kleinere Gruppe wird nach dem Tag einsortiert
+  const months = new Map();
+  for (const e of sorted([...out.values()].filter(x => !x.deletedAt))) { const m = months.get(ym(e)) || { a: [], b: [] }; m[added.has(e.id) ? 'a' : 'b'].push(e); months.set(ym(e), m); }
+  for (const { a, b } of months.values()) {
+    if (!a.length || !b.length) continue;
+    const [base, rest] = a.length >= b.length ? [a, b] : [b, a], tmp = { entries: base.map((e, i) => ({ ...e, seq: i + 1 })) };
+    for (const e of rest) tmp.entries.push({ ...e, seq: seqFor(tmp, e.date, e.id) });
+    sorted(tmp.entries).forEach((e, i) => { const o = out.get(e.id); if (o.seq !== i + 1) out.set(e.id, { ...o, seq: i + 1, updatedAt: now }); });
+  }
+  return { entries: [...out.values()], venues: V.list, people: P.list, added: added.size, same };
+}
 // Zuerst die zwei zuletzt genutzten, danach nach Häufigkeit
 export function rank(D, kind) {
   const use = new Map(D[kind].filter(x => x.active).map(x => [x.id, { x, n: 0, last: -1 }]));

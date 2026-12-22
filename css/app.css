@@ -280,3 +280,12 @@ body.kb #tabs,body.kb #fab{display:none}
 #dBody>p+p{margin-top:12px}
 #dBody>.btn+p{margin-top:16px}
 #dBody .btn.block+.btn.block{margin-top:12px}
+
+/* Auswahl beim Einspielen */
+.ask-head{margin:24px 0 10px;font-size:19px}
+.choice{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;margin-bottom:12px;padding:12px;border:2px solid var(--ink);background:var(--surface);text-align:left;font:900 18px/1.25 var(--f-head)}
+.choice small{display:block;margin-top:4px;font:italic 13.5px/1.45 var(--f-body);color:var(--muted)}
+.choice b{flex:none;width:28px;height:28px;border:2px solid var(--ink);background:var(--field);font:600 18px/24px var(--f-label);text-align:center}
+.choice[aria-pressed=true]{box-shadow:4px 4px 0 var(--ink)}
+.choice[aria-pressed=true] b{background:var(--main);color:var(--on-main)}
+.choice[aria-pressed=true] b::before{content:"✓"}

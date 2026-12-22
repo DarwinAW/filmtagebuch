@@ -149,6 +149,15 @@ with sync_playwright() as p:
     F2 = tmp + '/sicherung.txt'; d.value.save_as(F2); S = json.load(open(F2)); g.wait_for_timeout(200)
     ok('Sicherung vollständig', len([e for e in S['entries'] if not e['deletedAt']]) == 551 and 'Letzte Sicherung' in g.locator('#dBody').inner_text()); back()
 
+    # Einspielen mit vorhandenen Filmen: behalten oder ersetzen
+    tab(g, 'lists'); g.evaluate('scrollTo(0,0)'); g.locator('#listCtl [data-v="all"]').tap(); g.locator('#fab').tap(); g.keyboard.type('Nur hier vorhanden'); g.locator('#fYes').tap(); g.locator('#fSave').tap(); closed(g)
+    g.set_input_files('#file', F1); g.locator('#dialog').wait_for(); shot(g, 'behalten-ersetzen'); g.locator('#dMain').tap(); ok('Ohne Wahl passiert nichts', g.locator('#dMsg').is_visible() and total(g) == 552)
+    g.locator('[data-mode="merge"]').tap(); shot(g, 'behalten'); g.locator('#dMain').tap(); g.locator('#dialog').wait_for(state='hidden')
+    ok('Behalten: nichts doppelt, eigener Film bleibt', total(g) == 552 and 'Nur hier vorhanden' in g.locator('#listBody').inner_text(), total(g))
+    g.set_input_files('#file', F1); g.locator('[data-mode="replace"]').tap(); g.locator('#dMain').tap(); g.locator('#dialog').wait_for(state='hidden'); ok('Ersetzen', total(g) == 550)
+    g.locator('#toastBtn').tap(); g.locator('#toastMsg', has_text='Rückgängig gemacht').wait_for(); ok('Ersetzen rückgängig', total(g) == 552)
+    g.locator('.film', has_text='Nur hier vorhanden').tap(); g.locator('#fDelete').tap(); closed(g)
+
     # Offline, viele hintereinander, Update
     tab(g, 'lists'); g.evaluate("navigator.serviceWorker.ready.then(()=>1)"); c.set_offline(True); g.reload(); g.wait_for_selector('html[data-ready]')
     for i in range(12): g.locator('#fab').tap(); g.keyboard.type(f'Flugmodus {i}'); g.locator('#fYes').tap(); g.locator('#fSave').tap(); closed(g)

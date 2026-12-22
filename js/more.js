@@ -1,7 +1,7 @@
 import { $, esc, norm, clean, uid, today } from './util.js';
 import { t, lang, fmtNum, fmtDate } from './i18n.js';
 import * as store from './store.js';
-import { live, years, exportText, rank, byId } from './model.js';
+import { live, years, exportText, rank, byId, mergeData } from './model.js';
 import { countryName, countryOptions } from './countries.js';
 import { findCity, placed } from './cities.js';
 import { seg, chips, options, paint, act, say, dialog, dialogMsg, closeDialog, parkDialog, refreshPage, offerUndo, changed, errText } from './ui.js';
@@ -83,16 +83,21 @@ function person(id) {
 async function readBackup(file) {
   let d; try { d = backup.parse(await file.text()); } catch (e) { say(t(e.code === 'format' ? 'errFile' : 'errRead'), { err: true }); return; }
   const l = live(d), last = l[l.length - 1], mine = live(D).length, stat = (n, k) => `<li><span>${esc(t(k))}</span><b>${fmtNum(n)}</b></li>`;
+  const merged = mine ? mergeData(D, d, new Date().toISOString()) : null; let mode = mine ? '' : 'replace';
+  const choice = (v, name, small) => `<button type="button" class="choice" data-mode="${v}" aria-pressed="false"><b aria-hidden="true"></b><span>${esc(name)}<small>${esc(small)}</small></span></button>`;
   dialog({ title: t('restore'), back: t('cancel'), main: t('restoreDo'),
     html: `<ul class="toplist">${stat(l.length, 'films')}${stat(l.filter(e => e.isNew).length, 'ofNew')}${stat(l.filter(e => e.cinema).length, 'ofCinema')}${stat(d.venues.filter(v => v.active).length, 'venues')}${stat(d.people.filter(p => p.active).length, 'people')}</ul>
       ${last ? `<p>${esc(t('lastFilm'))}: <b>${esc(last.title)}</b>, ${esc(fmtDate(last.date))}</p>` : ''}${d.exportedAt ? `<p class="muted">${esc(t('fileFrom', fmtDate(d.exportedAt.slice(0, 10))))}</p>` : ''}
-      <p class="warnbox">${esc(mine ? t('restoreReplace', mine) : t('restoreEmpty'))}</p>`,
+      ${mine ? `<h3 class="ask-head">${esc(t('restoreAsk', mine))}</h3>${choice('merge', t('modeMerge'), t('mergeInfo', merged.added, merged.same))}${choice('replace', t('modeReplace'), t('restoreReplace', mine))}` : `<p class="warnbox">${esc(t('restoreEmpty'))}</p>`}`,
     go: async () => {
+      if (!mode) return dialogMsg(t('errChoose'));
       try {
-        const undo = await store.replaceAll(d); await store.setSetting('lastBackup', new Date().toISOString());
-        closeDialog(true); changed(); offerUndo(t('restored', l.length), undo); persist = await store.persistState(true);
+        const keep = mode === 'merge', undo = await store.replaceAll(keep ? { entries: merged.entries, venues: merged.venues, people: merged.people } : { entries: d.entries, venues: d.venues, people: d.people });
+        if (!keep) await store.setSetting('lastBackup', new Date().toISOString());      // beim Ergänzen steckt nicht alles in der Datei
+        closeDialog(true); changed(); offerUndo(keep ? t('mergedN', merged.added) : t('restored', l.length), undo); persist = await store.persistState(true);
       } catch (e) { dialogMsg(errText(e)); }
     } });
+  $('#dBody').querySelectorAll('.choice').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; dialogMsg(''); $('#dBody').querySelectorAll('.choice').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
 }
 
 async function rename() {

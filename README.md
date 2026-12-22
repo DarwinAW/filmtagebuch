@@ -9,6 +9,7 @@ Dieses Repository ist öffentlich und enthält nur Programmcode und erfundene Te
 ## Prüfen
 
     node tests/check.mjs          # Sprachdateien, Dateiliste, keine externen Adressen
+    node tests/merge.mjs          # Sicherung mit vorhandenen Filmen zusammenführen
     python3 tests/handy.py        # Durchlauf im Handy-Format (Playwright)
 
 ## Aufbau
