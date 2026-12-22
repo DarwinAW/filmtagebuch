@@ -9,7 +9,7 @@ import * as more from './more.js';
 import * as anim from './anim.js';
 import { reminder } from './archive.js';
 import { live, venueOf, namesOf } from './model.js';
-import { onChange, changed, offerUndo, say, seg, errText, hush } from './ui.js';
+import { onChange, changed, offerUndo, say, seg, errText, hush, refreshPage } from './ui.js';
 
 const ui = { tab: 'lists', ready: false, loadErr: null, jsErr: null, update: null, install: null };
 const VIEWS = { lists, review, more };
@@ -21,7 +21,8 @@ function render() {
   $('#welcome').hidden = !first; $('#listWrap').hidden = first || !ui.ready; $('#loading').hidden = ui.ready || !!ui.loadErr;
   if (first) $('#welcome').innerHTML = `<h2>${esc(t('welcome'))}</h2><p>${esc(t('welcomeText'))}</p>${seg('lang', [['de', 'Deutsch'], ['en', 'English']], lang())}<p>${esc(t('welcomeLocal'))}</p><button type="button" class="btn block" data-act="restore">${esc(t('restore'))}</button>`;
   if (ui.ready && !first) VIEWS[ui.tab].render();
-  map.refresh();
+  $('#lens').hidden = !ui.ready || first || ui.tab !== 'lists';
+  map.refresh(); refreshPage();
 }
 
 /* ---------- Hinweise ---------- */
@@ -52,7 +53,7 @@ const ACTS = {
   tab: v => { if (ui.tab === v) { scrollTo(0, 0); return; } ui.tab = v; render(); scrollTo(0, 0); },
   lang: async v => { setLang(v); applyTexts(document); render(); try { await store.setSetting('language', v); } catch (e) { say(errText(e), { err: true }); } },
   theme: async v => { self.THEME.set(v); render(); try { await store.setSetting('theme', v); } catch (e) { say(errText(e), { err: true }); } },
-  mapfix: () => { map.close(); ui.tab = 'more'; render(); $('#venuesCard').scrollIntoView(); },
+  mapfix: () => { map.close(); more.page('venues'); },
   retry: () => start(), reload: () => location.reload(),
   update: () => { asked = true; if (ui.update) ui.update.postMessage('update'); },
   install: async () => { const p = ui.install; if (!p) return; ui.install = null; p.prompt(); await p.userChoice; banners(); },

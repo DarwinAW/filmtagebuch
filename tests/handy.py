@@ -108,10 +108,10 @@ with sync_playwright() as p:
     g.locator('#fDay').tap(); ok('Tag ergänzt', g.locator('#fDate').input_value() == '2023-01-01'); g.locator('#fCancel').tap()
 
     # Suche
-    g.locator('#q').tap(); g.locator('#q').fill('Umgetaufter Flim'); ok('Tippfehler-tolerant', 'ähnliche' in g.locator('#listBody').inner_text() and 'Umgetaufter Film'.upper() in g.locator('#listBody').inner_text().upper()); ok('Leiste weg beim Tippen', g.locator('#tabs').is_hidden())
+    ok('Suchfeld eingeklappt', g.locator('#searchBar').is_hidden()); g.evaluate('scrollTo(0,0)'); g.locator('#lens').tap(); ok('Lupe öffnet das Suchfeld', g.evaluate('document.activeElement.id') == 'q'); g.locator('#q').fill('Umgetaufter Flim'); ok('Tippfehler-tolerant', 'ähnliche' in g.locator('#listBody').inner_text() and 'Umgetaufter Film'.upper() in g.locator('#listBody').inner_text().upper()); ok('Leiste weg beim Tippen', g.locator('#tabs').is_hidden())
     for q, w in (('März 2024', 'MÄRZ 2024'), ('Austria', 'ÖSTERREICH'), ('Adelheid', 'MIT ADELHEID'), ('Teststadt', 'IN TESTSTADT')):
         g.locator('#q').fill(q); ok('Suche: ' + q, w in g.locator('#listBody').inner_text().upper())
-    shot(g, 'suche'); g.locator('#listCtl [data-act="fNew"]').tap(); ok('Filter', 'zum Filter' in g.locator('#listBody').inner_text() or 'Keine Treffer' in g.locator('#listBody').inner_text()); g.locator('#qClear').tap()
+    shot(g, 'suche'); g.locator('#listCtl [data-act="fNew"]').tap(); ok('Filter', 'zum Filter' in g.locator('#listBody').inner_text() or 'Keine Treffer' in g.locator('#listBody').inner_text()); g.locator('#qClear').tap(); ok('Suche schließt ganz', g.locator('#searchBar').is_hidden() and g.locator('.listhead').is_visible())
 
     # Rückblick, Plakat, Karte
     tab(g, 'review'); ok('Rückblick', g.locator('.hero .num').is_visible() and wide(g)); shot(g, 'rueckblick', True)
@@ -126,20 +126,24 @@ with sync_playwright() as p:
     g.locator('#mapNav [data-v="world"]').tap(); g.wait_for_timeout(500); shot(g, 'karte-welt'); g.locator('.maphead [data-act="mapclose"]').tap()
 
     # Mehr: Kino mit Pin, Person umbenennen, Titel umbenennen, Sicherung, Einspielen
-    tab(g, 'more'); g.wait_for_timeout(100); ok('Mehr passt in die Breite', wide(g)); shot(g, 'mehr', True)
-    red = g.evaluate("getComputedStyle(document.querySelector('#fab')).backgroundColor"); g.locator('[data-v="mitternacht"]').tap(); g.wait_for_timeout(150)
+    tab(g, 'more'); g.wait_for_timeout(100); ok('Mehr passt ohne Scrollen auf den Bildschirm', wide(g) and g.locator('.foot').bounding_box()['y'] < 560); shot(g, 'mehr')
+    page = lambda v: g.locator(f'.menu [data-v="{v}"]').tap(); back = lambda: g.locator('#dBack').tap()
+    red = g.evaluate("getComputedStyle(document.querySelector('#fab')).backgroundColor"); page('colors'); shot(g, 'farben'); g.locator('[data-v="mitternacht"]').tap(); g.wait_for_timeout(150)
     blue = g.evaluate("getComputedStyle(document.querySelector('#fab')).backgroundColor"); ok('Farbwelt wechselt sofort', red != blue == 'rgb(30, 60, 112)')
     c.close(); c, g = start(); ok('Farbwelt bleibt nach Neustart', g.evaluate("document.documentElement.dataset.theme") == 'mitternacht' and g.evaluate("document.querySelector('meta[name=theme-color]').content") == '#E3E8ED')
-    g.evaluate("localStorage.clear()"); g.reload(); g.wait_for_selector('html[data-ready]'); ok('Farbwelt auch ohne schnelle Kopie', g.evaluate("document.documentElement.dataset.theme") == 'mitternacht'); tab(g, 'more'); g.locator('[data-v="kinorot"]').tap(); g.wait_for_timeout(150)
-    g.locator('#venuesCard .btn').tap(); g.locator('#veName').fill('Kino Nirgendwo'); g.locator('#veCity').fill('Unbekanntdorf'); g.locator('#veCountry').select_option('AT'); ok('Hinweis unbekannte Stadt', 'kennt die App nicht' in g.locator('#veHint').inner_text()); g.locator('#dMain').tap(); g.locator('#dialog').wait_for(state='hidden')
+    g.evaluate("localStorage.clear()"); g.reload(); g.wait_for_selector('html[data-ready]'); ok('Farbwelt auch ohne schnelle Kopie', g.evaluate("document.documentElement.dataset.theme") == 'mitternacht'); tab(g, 'more'); page('colors'); g.locator('[data-v="kinorot"]').tap(); g.wait_for_timeout(150); back()
+    tab(g, 'lists'); g.locator('#listCtl [data-v="cinema"]').tap(); shot(g, 'kinoliste-neu'); g.locator('.duo [data-v="venues"]').tap(); shot(g, 'kinos'); g.locator('#dBody .first').tap(); g.locator('#veName').fill('Kino Nirgendwo'); g.locator('#veCity').fill('Unbekanntdorf'); g.locator('#veCountry').select_option('AT'); ok('Hinweis unbekannte Stadt', 'kennt die App nicht' in g.locator('#veHint').inner_text()); g.locator('#dMain').tap(); g.locator('.vrow', has_text='Kino Nirgendwo').wait_for(); ok('Nach dem Speichern zurück in der Kinoliste', g.locator('#dHead').inner_text() == 'Kinos')
     g.locator('.vrow', has_text='Kino Nirgendwo').tap(); g.locator('#vePick').tap(); g.wait_for_timeout(200); g.touchscreen.tap(180, 450); g.wait_for_timeout(100); shot(g, 'pin-setzen'); g.locator('[data-act="pickok"]').tap(); g.locator('#toastMsg', has_text='Ort gespeichert').wait_for()
-    ok('Pin gesetzt', g.evaluate("async()=>typeof (await import('./js/store.js')).data.venues.find(v=>v.name==='Kino Nirgendwo').lat") == 'number' and g.locator('#dialog').is_hidden() and g.locator('#mapWrap').is_hidden())
+    ok('Pin gesetzt', g.evaluate("async()=>typeof (await import('./js/store.js')).data.venues.find(v=>v.name==='Kino Nirgendwo').lat") == 'number' and g.locator('#dHead').inner_text() == 'Kinos' and g.locator('#mapWrap').is_hidden()); back(); ok('Zurück zur Liste', g.locator('#dialog').is_hidden())
+    g.locator('.duo [data-v="people"]').tap()
     g.locator('.vrow', has_text='Balduin').tap(); shot(g, 'person'); g.locator('[data-act="remove"]').tap(); g.locator('#toastMsg', has_text='Entfernt').wait_for(); ok('Person ausgeblendet, Einträge bleiben', g.locator('.vrow', has_text='Balduin').count() == 0 and g.evaluate("async()=>{const d=(await import('./js/store.js')).data;return d.entries.some(e=>e.personIds.includes('p1'))&&d.people.some(p=>p.id==='p1'&&!p.active)}"))
-    g.locator('#rnFrom').fill('Umgetaufter Film'); g.locator('#rnTo').fill('Endgültiger Titel'); g.locator('[data-act="rename"]').tap(); g.locator('#toastMsg', has_text='1× umbenannt').wait_for(); ok('Titel umbenannt', True)
+    back(); tab(g, 'more'); page('rename'); shot(g, 'umbenennen'); g.locator('#rnFrom').fill('Umgetaufter Film'); g.locator('#rnTo').fill('Endgültiger Titel'); g.locator('[data-act="rename"]').tap(); g.locator('#toastMsg', has_text='1× umbenannt').wait_for(); ok('Titel umbenannt', True)
+    back(); page('export'); shot(g, 'export'); g.locator('#dBody [data-v="2023"]').tap(); ok('Export 2023', '2023' in g.locator('#exText').input_value()[:20])
     ok('Text-Export', g.locator('#exText').input_value().startswith('Alle Filme 20'))
-    with g.expect_download() as d: g.locator('[data-act="backup"]').tap()
+    back(); page('backup'); shot(g, 'sicherung')
+    with g.expect_download() as d: g.locator('#dBody [data-act="backup"]').tap()
     F2 = tmp + '/sicherung.txt'; d.value.save_as(F2); S = json.load(open(F2)); g.wait_for_timeout(200)
-    ok('Sicherung vollständig', len([e for e in S['entries'] if not e['deletedAt']]) == 551 and 'Letzte Sicherung' in g.locator('#moreBody').inner_text())
+    ok('Sicherung vollständig', len([e for e in S['entries'] if not e['deletedAt']]) == 551 and 'Letzte Sicherung' in g.locator('#dBody').inner_text()); back()
 
     # Offline, viele hintereinander, Update
     tab(g, 'lists'); g.evaluate("navigator.serviceWorker.ready.then(()=>1)"); c.set_offline(True); g.reload(); g.wait_for_selector('html[data-ready]')
@@ -159,6 +163,9 @@ with sync_playwright() as p:
     for v in ('lists', 'review', 'more'):
         tab(g, v); g.wait_for_timeout(100); ok(f'Englisch, 320 px breit: {v}', wide(g)); shot(g, 'en-' + v)
         small += g.evaluate("[...document.querySelectorAll('button,input,select,summary')].filter(e=>e.offsetParent&&e.type!=='file'&&e.getBoundingClientRect().height<47.5).map(e=>e.className+' '+e.textContent.slice(0,20))")
+    b = g.locator('.langrow .seg').bounding_box(); ok('Sprachschalter bleibt im Rand', b['x'] + b['width'] <= 305, b)
+    for k in ('colors', 'backup', 'export', 'rename'):
+        g.locator(f'.menu [data-v="{k}"]').tap(); ok(f'Englisch: Seite {k}', wide(g)); g.locator('#dBack').tap()
     text = g.locator('#home').inner_text(); ok('Kein deutscher Text übrig', not re.search(r'\b(und|mit|neu|Kino|Filme|Jänner|Sicherung|gesehen)\b', re.sub(r'(Der|Endgültiger|Kino|Lichtspiele)[^\n]*', '', text)), re.findall(r'\b(?:und|mit|neu|Kino|Filme|Jänner|Sicherung|gesehen)\b.{0,30}', re.sub(r'(Der|Endgültiger|Kino|Lichtspiele)[^\n]*', '', text))[:5])
     ok('Tippflächen mindestens 48 px', not small, small[:8])
     g.locator('#fab').tap(); g.locator('#fCinema').tap(); ok('Eintragsblatt englisch', wide(g)); shot(g, 'en-blatt'); g.locator('#fCancel').tap()
@@ -168,6 +175,6 @@ with sync_playwright() as p:
     # Bewegung reduzieren, Android: Sicherung als .txt über das Teilen-Menü
     c, g = start('de-AT', tmp + '/c', reduced_motion='reduce', user_agent='Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36')
     g.locator('#fab').tap(); g.keyboard.type('Ruhiger Film'); g.locator('#fYes').tap(); g.locator('#fSave').tap(); closed(g); ok('Reduzierte Bewegung: nur Hinweis', g.locator('.fx').count() == 0 and toast(g) == 'Gespeichert')
-    g.evaluate("()=>{navigator.canShare=()=>true;navigator.share=async d=>{window._s=d.files[0].name+'|'+d.files[0].type}}"); tab(g, 'more'); g.locator('[data-act="backup"]').tap(); g.wait_for_timeout(200)
+    g.evaluate("()=>{navigator.canShare=()=>true;navigator.share=async d=>{window._s=d.files[0].name+'|'+d.files[0].type}}"); tab(g, 'more'); g.locator('.menu [data-v="backup"]').tap(); g.locator('#dBody [data-act="backup"]').tap(); g.wait_for_timeout(200)
     ok('Android teilt .txt', re.match(r'filmtagebuch-sicherung-.*\.txt\|text/plain', g.evaluate('window._s'))); ok('Keine Fehler (Android)', not g.errs, g.errs); c.close()
 srv.shutdown(); shutil.rmtree(tmp, True); print('Fertig:', 'alles in Ordnung' if not bad else f'{bad} Fehler'); sys.exit(bool(bad))

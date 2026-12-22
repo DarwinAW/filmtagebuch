@@ -22,14 +22,14 @@
 </head>
 <body>
 <div id="home">
-  <header class="top"><span class="kicker" data-t="kicker"></span><h1>Filmtagebuch</h1></header>
+  <header class="top"><span class="kicker" data-t="kicker"></span><div><h1>Filmtagebuch</h1><button type="button" id="lens" data-al="searchLabel" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button></div></header>
   <main>
     <div id="banners"></div>
     <p class="empty" id="loading" data-t="loading"></p>
     <section id="v-lists">
       <div class="card" id="welcome" hidden></div>
       <div id="listWrap" hidden>
-        <div class="search"><input class="txt" id="q" type="text" inputmode="search" enterkeyhint="search" data-ph="searchPh" data-al="searchLabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button type="button" id="qClear" data-al="clear" hidden>✕</button></div>
+        <div class="search" id="searchBar" hidden><input class="txt" id="q" type="text" inputmode="search" enterkeyhint="search" data-ph="searchPh" data-al="searchLabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button type="button" id="qClear" data-al="clear">✕</button></div>
         <div class="ctl" id="listCtl"></div>
         <div id="listBody"></div>
       </div>

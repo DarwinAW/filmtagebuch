@@ -20,6 +20,10 @@ p{margin:0}
 header.top{padding:calc(10px + var(--st)) 16px 8px;border-bottom:4px double var(--ink)}
 .kicker{display:block;font:600 11px/1.2 var(--f-label);letter-spacing:.2em;text-transform:uppercase;border-bottom:1px solid var(--ink);padding-bottom:3px;margin-bottom:4px}
 h1{margin:0;font:400 clamp(32px,10.5vw,48px)/1 var(--f-mast);color:var(--main);text-shadow:2px 2px 0 var(--accent),3px 3px 0 var(--ink)}
+header.top>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px}
+#lens{flex:none;width:48px;height:48px;padding:0;border:2px solid var(--ink);background:var(--surface);display:grid;place-items:center}
+#lens svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#lens[aria-expanded=true]{background:var(--ink);color:var(--bright)}
 main{max-width:640px;margin:0 auto;padding:16px 16px calc(170px + var(--sb))}
 h2,h3,h4{margin:0;font-weight:900;font-family:var(--f-head);line-height:1.15;overflow-wrap:anywhere}
 .small{font-size:13.5px;line-height:1.5}
@@ -250,3 +254,23 @@ body.kb #tabs,body.kb #fab{display:none}
 .theme[aria-pressed=true]{box-shadow:4px 4px 0 var(--ink)}
 .theme[aria-pressed=true] b{background:var(--main);color:var(--on-main)}
 .theme[aria-pressed=true] b::before{content:"✓"}
+
+/* Mehr: schlankes Menü */
+.langrow{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px;font:900 19px/1.2 var(--f-head)}
+.langrow .seg{flex:0 1 200px;min-width:0}
+.langrow .seg button{padding:4px;letter-spacing:.04em}
+#dBody .chips{margin:12px -16px}
+.menu{border-top:3px double var(--ink)}
+.big-row{min-height:76px;padding:12px 0;font-size:19px;font-weight:900}
+.big-row small{margin-top:3px;font-size:13.5px}
+.big-row b{font-size:22px}
+.swatch{flex:none;width:44px;height:44px;border:1.5px solid var(--ink);background:linear-gradient(90deg,var(--main) 0 50%,var(--accent) 50% 75%,var(--ticket) 75%)}
+.vrow>span{flex:1;min-width:0}
+.foot{margin-top:22px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.duo .btn{border-width:1.5px}
+.duo b{margin-left:5px;color:var(--main)}
+#dBody .btn.first{margin:0 0 10px}
+#dBody>p+p{margin-top:12px}
+#dBody>.btn+p{margin-top:16px}
+#dBody .btn.block+.btn.block{margin-top:12px}

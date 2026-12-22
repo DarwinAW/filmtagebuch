@@ -46,17 +46,29 @@ export function offerUndo(text, undo) {
 }
 $('#toastBtn').addEventListener('click', () => { const f = undoFn; hush(); if (f) f(); });
 
-/* ---------- Vollbild-Dialog mit Zurück und einer Hauptaktion ---------- */
-let D = null;
+/* ---------- Vollbild-Seiten mit Zurück und höchstens einer Hauptaktion ---------- */
+// Seiten mit html als Funktion (z. B. die Liste der Kinos) bleiben im Hintergrund: „Zurück“ führt wieder zu ihnen.
+let D = null, trail = [];
+function open() {
+  $('#dBack').textContent = D.back || t('back'); $('#dMain').textContent = D.main || ''; $('#dMain').hidden = !D.main; $('#dMain').disabled = false;
+  $('#dHead').textContent = D.title; paint($('#dBody'), typeof D.html === 'function' ? D.html() : D.html); $('#dBody').oninput = () => dialogMsg(''); dialogMsg('');
+  $('#dScroll').scrollTop = D.top || 0;
+}
 export function dialog(o) {
-  D = o;
-  $('#dBack').textContent = o.back || t('back'); $('#dMain').textContent = o.main || ''; $('#dMain').hidden = !o.main; $('#dMain').disabled = false;
-  $('#dHead').textContent = o.title; paint($('#dBody'), o.html); $('#dMsg').hidden = true;
-  $('#dScroll').scrollTop = 0; show('dialog', true);
+  if (D && typeof D.html === 'function') { D.top = $('#dScroll').scrollTop; trail.push(D); }
+  D = o; const fresh = $('#dialog').hidden; open(); if (fresh) show('dialog', true);
 }
 export function dialogMsg(text) { $('#dMsg').textContent = text || ''; $('#dMsg').hidden = !text; }
-export function closeDialog() { const o = D; D = null; show('dialog', false); $('#dBody').innerHTML = ''; if (o && o.closed) o.closed(); }
-$('#dBack').addEventListener('click', closeDialog);
+// Nach Änderungen die offene Seite neu zeichnen, ohne dass sie springt
+export function refreshPage() { if (!D || typeof D.html !== 'function') return; D.title = D.name ? t(D.name) : D.title; D.top = $('#dScroll').scrollTop; const side = [...$('#dBody').querySelectorAll('.chips')].map(c => c.scrollLeft); open(); $('#dBody').querySelectorAll('.chips').forEach((c, i) => { c.scrollLeft = side[i] || 0; }); }
+export function closeDialog(all) {
+  const o = D; if (all === true) trail = []; D = trail.pop() || null;
+  if (D) { if (document.activeElement) document.activeElement.blur(); open(); } else { show('dialog', false); $('#dBody').innerHTML = ''; }
+  if (o && o.closed) o.closed();
+}
+// Kurz weglegen (für die Karte) und den Rückweg merken
+export function parkDialog() { const back = trail; D = null; trail = []; show('dialog', false); return () => { trail = back; }; }
+$('#dBack').addEventListener('click', () => closeDialog());
 $('#dMain').addEventListener('click', async () => { if (!D || !D.go) return; const b = $('#dMain'); b.disabled = true; try { await D.go(); } finally { b.disabled = false; } });
 
 /* ---------- Teilen: Teilen-Menü, sonst Herunterladen ---------- */
