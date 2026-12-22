@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#EFE5D5">
+<meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-title" content="Filmtagebuch">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Filmtagebuch</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/version.js"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div id="home">
+  <header class="top"><span class="kicker" data-t="kicker"></span><h1>Filmtagebuch</h1></header>
+  <main>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div id="banners"></div>
+    <section class="card"><h2 data-t="testHead"></h2><p data-t="testText"></p></section>
+    <h2 class="listhead" id="listHead"></h2>
+    <div id="list"></div>
+    <p class="muted" id="version"></p>
+  </main>
+  <button type="button" id="fab" data-al="addFilmLong"><b aria-hidden="true">+</b><span data-t="addFilm"></span></button>
+</div>
+
+<section id="sheet" class="layer" role="dialog" aria-modal="true" data-al="addFilmLong" hidden>
+  <div class="bar">
+    <button type="button" class="btn quiet" id="fCancel" data-t="cancel"></button>
+    <button type="button" class="btn primary" id="fSave" data-t="save"></button>
+  </div>
+  <div class="scroll" id="sheetScroll">
+    <label class="big" for="fTitle" data-t="fTitle"></label>
+    <input class="txt title" id="fTitle" type="text" data-ph="fTitlePh" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done">
+    <div class="sug" id="fSug"></div>
+    <div class="row two">
+      <span id="lNew"><span data-t="fNew"></span><small id="fNewHint"></small></span>
+      <div class="yn" role="group" aria-labelledby="lNew">
+        <button type="button" id="fYes" aria-pressed="false" data-t="yes"></button><button type="button" id="fNo" aria-pressed="false" data-t="no"></button>
+      </div>
+    </div>
+    <div class="row two">
+      <label for="fDate"><span data-t="fDate"></span><small data-t="fDateHint"></small></label>
+      <input class="txt date" id="fDate" type="date" required>
+    </div>
+    <button type="button" class="row switch" id="fCinema" role="switch" aria-checked="false"><span data-t="fCinema"></span><i aria-hidden="true"></i></button>
+    <div id="fCinemaBox" hidden>
+      <h3 data-t="venue"></h3>
+      <div class="grid" id="fVenues"></div>
+      <button type="button" class="chip wide" id="fMoreVenues"></button>
+      <h3 data-t="company"></h3>
+      <div class="grid" id="fPeople"></div>
+      <button type="button" class="chip wide" id="fMorePeople"></button>
+      <p class="muted" id="fWith"></p>
+    </div>
+  </div>
+  <p class="msg" id="fMsg" role="alert" hidden></p>
+</section>
+
+<section id="picker" class="layer" role="dialog" aria-modal="true" aria-labelledby="pHead" hidden>
+  <div class="bar">
+    <button type="button" class="btn quiet" id="pBack" data-t="back"></button>
+    <button type="button" class="btn primary" id="pDone"></button>
+  </div>
+  <div class="scroll" id="pickScroll">
+    <h2 class="big" id="pHead"></h2>
+    <div id="pListView">
+      <input class="txt" id="pQ" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
+      <div id="pList"></div>
+    </div>
+    <div id="pForm" hidden>
+      <label class="lab" for="pName" data-t="name"></label><input class="txt" id="pName" type="text" autocomplete="off" autocapitalize="words" spellcheck="false">
+      <label class="lab" for="pCity" data-t="city"></label><input class="txt" id="pCity" type="text" autocomplete="off" autocapitalize="words" spellcheck="false">
+      <label class="lab" for="pCountry" data-t="country"></label><select class="txt" id="pCountry"></select>
+    </div>
+  </div>
+  <p class="msg" id="pMsg" role="alert" hidden></p>
+</section>
+</body>
+</html>
