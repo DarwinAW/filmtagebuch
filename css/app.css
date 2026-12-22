@@ -21,8 +21,8 @@ header.top{padding:calc(10px + var(--st)) 16px 8px;border-bottom:4px double var(
 .kicker{display:block;font:600 11px/1.2 var(--f-label);letter-spacing:.2em;text-transform:uppercase;border-bottom:1px solid var(--ink);padding-bottom:3px;margin-bottom:4px}
 h1{margin:0;font:400 clamp(32px,10.5vw,48px)/1 var(--f-mast);color:var(--main);text-shadow:2px 2px 0 var(--accent),3px 3px 0 var(--ink)}
 header.top>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px}
-#lens{flex:none;width:48px;height:48px;padding:0;border:2px solid var(--ink);background:var(--surface);display:grid;place-items:center}
-#lens svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.corner{flex:none;width:48px;height:48px;padding:0;border:2px solid var(--ink);background:var(--surface);display:grid;place-items:center}
+.corner svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
 #lens[aria-expanded=true]{background:var(--ink);color:var(--bright)}
 main{max-width:640px;margin:0 auto;padding:16px 16px calc(170px + var(--sb))}
 h2,h3,h4{margin:0;font-weight:900;font-family:var(--f-head);line-height:1.15;overflow-wrap:anywhere}
@@ -196,7 +196,13 @@ body.kb #tabs,body.kb #fab{display:none}
 .lab{display:block;margin:14px 0 5px;font:600 14px/1.2 var(--f-label);letter-spacing:.12em;text-transform:uppercase}
 
 /* Kinokarte */
-.mapcard{width:100%;text-align:left;font:inherit;color:inherit}
+.mapcard{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font:inherit;color:inherit}
+.lands{margin-top:12px;border-top:1px dotted var(--muted)}
+.fold:not(.all) li:nth-child(n+6){display:none}
+.fold:not(.all) li:nth-child(5){border-bottom:0}
+.unfold{width:100%;min-height:48px;border:0;border-top:1px dotted var(--muted);background:none;padding:0;text-align:left;font:600 15px/1.2 var(--f-label);letter-spacing:.08em;text-transform:uppercase;color:var(--main)}
+.fold .toplist{margin-bottom:0}
+.fold+p{margin-top:8px}
 .mapprev{display:block;width:100%;height:auto;margin:2px 0 12px;border:1.5px solid var(--ink);background:var(--paper2) repeating-linear-gradient(135deg,rgba(var(--inkc),.09) 0 1px,transparent 1px 6px)}
 .mapprev .st{fill:var(--bg);stroke:var(--ink);stroke-width:.8;stroke-dasharray:3 2.5;vector-effect:non-scaling-stroke}
 .mapprev .ao{fill:none;stroke:var(--ink);stroke-width:1.6;vector-effect:non-scaling-stroke}

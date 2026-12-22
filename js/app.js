@@ -21,6 +21,7 @@ function render() {
   $('#welcome').hidden = !first; $('#listWrap').hidden = first || !ui.ready; $('#loading').hidden = ui.ready || !!ui.loadErr;
   if (first) $('#welcome').innerHTML = `<h2>${esc(t('welcome'))}</h2><p>${esc(t('welcomeText'))}</p>${seg('lang', [['de', 'Deutsch'], ['en', 'English']], lang())}<p>${esc(t('welcomeLocal'))}</p><button type="button" class="btn block" data-act="restore">${esc(t('restore'))}</button>`;
   if (ui.ready && !first) VIEWS[ui.tab].render();
+  if (ui.tab !== 'review') $('#share').hidden = true;
   $('#lens').hidden = !ui.ready || first || ui.tab !== 'lists';
   map.refresh(); refreshPage();
 }
@@ -60,7 +61,7 @@ const ACTS = {
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
-  const f = ACTS[b.dataset.act]; if (f) f(b.dataset.v);
+  const f = ACTS[b.dataset.act]; if (f) f(b.dataset.v, b);
 });
 
 // Beim Tippen auf der Startseite Leiste und Knopf ausblenden, sonst sitzen sie über der Tastatur

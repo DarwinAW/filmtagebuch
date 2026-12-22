@@ -12,6 +12,8 @@ export const current = () => period(D, S.y || today().slice(0, 4), S.m);
 const bars = (vals, labels, hi) => { const max = Math.max(1, ...vals); return `<div class="bars">${vals.map((v, i) => `<div class="${i === hi ? 'hi' : ''}"><em>${v ? fmtNum(v) : ''}</em><i data-css="height:${Math.round(v / max * 100)}%"></i><span>${esc(labels[i])}</span></div>`).join('')}</div>`; };
 const li = (a, b) => `<li><span>${a}</span>${b}</li>`;
 const top = list => `<ul class="toplist">${list.map(([n, c]) => li(esc(n), `<b>${c}×</b>`)).join('')}</ul>`;
+// Die ersten fünf, der Rest klappt auf
+const folded = list => list.length <= 6 ? top(list) : `<div class="fold">${top(list)}<button type="button" class="unfold" data-act="unfold" data-v="${list.length}" aria-expanded="false">${esc(t('showAll', list.length))}</button></div>`;
 const card = (key, body) => `<section class="card"><h4>${esc(t(key))}</h4>${body}</section>`;
 const monthYear = m => t('months')[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
 
@@ -23,18 +25,18 @@ export function render() {
   document.querySelectorAll('#revCtl .chips').forEach((c, i) => { c.scrollLeft = keep[i] || 0; });
   let h = `<section class="card hero"><h4>${esc(P.label)}</h4><div class="num">${fmtNum(st.total)}<span>${esc(t('filmWord', st.total))}</span></div>
     <div class="trio"><div><b>${fmtNum(st.neu)}</b><small>${esc(t('isNew'))}</small></div><div><b>${fmtNum(st.rep)}</b><small>${esc(t('repeated'))}</small></div><div><b>${fmtNum(st.kino)}</b><small>${esc(t('inCinema'))}</small></div></div></section>`;
+  $('#share').hidden = !st.total;
   if (!st.total) { paint($('#revBody'), h + `<p class="empty">${esc(t('emptyPeriod'))}</p>`); return; }
   if (P.kind === 'year') { const hi = st.byMonth.indexOf(Math.max(...st.byMonth)); h += card('perMonth', bars(st.byMonth, t('months').map(m => m[0]), hi) + `<p class="muted">${esc(t('bestMonth'))}: ${esc(t('months')[hi])} (${st.byMonth[hi]})</p>`); }
   if (P.kind === 'month') { const nth = nthMap(D); h += card('theFilms', `<ul class="toplist">${P.arr.map(e => li(esc(e.title), `<em>${esc(tags(e, nth).join(', '))}</em>`)).join('')}</ul>`); }
   if (P.kind === 'all') h += card('bestMonth', `<p>${esc(t('monthWith', monthYear(st.best[0]), st.best[1]))}</p>`);
   h += card('mostSeen', st.top.length ? top(st.top.slice(0, 6).map(o => [o.title, o.n])) : `<p class="muted">${esc(t('noRepeat'))}</p>`);
   if (st.kino) {
-    const f = l => l.length ? `${esc(l[0][0])} (${l[0][1]}×)` : '–', line = (k, v) => `<p><span class="muted">${esc(t(k))}:</span> ${v}</p>`;
-    h += card('atCinema', line('favVenue', f(st.venues)) + line('favPerson', f(st.people)) + line('aloneCap', st.alone + '×') + (st.venues.length > 1 ? top(st.venues.slice(0, 5)) : ''));
-    h += map.previewHtml(P.arr);
-    h += card('byCountry', st.geo.map(g => `<details><summary><span>${esc(countryName(g.code))}</span><b>${g.n}×</b></summary><ul class="toplist">${g.cities.map(c => li(esc(c.city) + (c.notes.length ? `<small>${esc(t('incl', c.notes.join(', ')))}</small>` : ''), `<b>${c.n}×</b>`)).join('')}</ul></details>`).join('')
-      + (st.noPlace ? `<p class="muted">${esc(t('noPlaceN', st.noPlace))}</p>` : '') + `<p class="muted small">${esc(t('countryNote'))}</p>`);
-    h += card('company', (st.people.length ? top(st.people) : `<p class="muted">${esc(t('noCompany'))}</p>`) + `<p class="muted">${esc(t('aloneOf', st.alone, st.kino))}</p>`);
+    if (st.venues.length) h += card('favVenues', folded(st.venues));
+    // Karte und Länder gehören zusammen: beide zeigen, wo die Besuche waren
+    h += card('map', map.previewHtml(P.arr) + `<div class="lands">${st.geo.map(g => `<details><summary><span>${esc(countryName(g.code))}</span><b>${g.n}×</b></summary><ul class="toplist">${g.cities.map(c => li(esc(c.city) + (c.notes.length ? `<small>${esc(t('incl', c.notes.join(', ')))}</small>` : ''), `<b>${c.n}×</b>`)).join('')}</ul></details>`).join('')}</div>`
+      + (st.noPlace ? `<p class="muted">${esc(t('noPlaceN', st.noPlace))}</p>` : ''));
+    h += card('company', (st.people.length ? folded(st.people) : `<p class="muted">${esc(t('noCompany'))}</p>`) + `<p class="muted">${esc(t('aloneOf', st.alone, st.kino))}</p>`);
   }
   if (st.wdKnown) { const hi = st.wd.indexOf(Math.max(...st.wd)); h += card('weekdays', bars(st.wd, t('weekdaysShort'), hi) + `<p class="muted">${esc(t('wdNote', st.wdKnown, st.total))}</p>`); }
   if (P.kind !== 'month') {
@@ -90,4 +92,5 @@ async function poster() {
 }
 export const acts = {
   ryear: v => { S.y = v; if (v === 'all') S.m = 0; render(); }, rmonth: v => { S.m = +v; render(); }, poster,
+  unfold: (n, b) => { const open = b.parentElement.classList.toggle('all'); b.setAttribute('aria-expanded', open); b.textContent = t(open ? 'showLess' : 'showAll', n); if (!open) b.closest('.card').scrollIntoView({ block: 'nearest' }); },
 };

@@ -109,7 +109,7 @@ async function copy() {
 export const askPersist = async () => { persist = await store.persistState(true); };
 export function init() { $('#file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) readBackup(f); }); }
 export const acts = {
-  exmode: v => { S.mode = v; refreshPage(); }, exyear: v => { S.year = v; refreshPage(); }, page, copy, rename, venue, person,
+  exmode: v => { S.mode = v; refreshPage(); }, exyear: v => { S.year = v; refreshPage(); }, page, copy, rename, venue: v => venue(v), person: v => person(v),
   backup: async () => { try { if (await backup.share()) changed(); } catch (e) { say(errText(e), { err: true }); } },
   restore: () => $('#file').click(),
   remove: v => { const i = v.indexOf(':'), kind = v.slice(0, i), o = byId(D[kind], v.slice(i + 1)); closeDialog(); act(() => store.commit({ [kind]: [{ ...o, active: false }] }), t('removed')); },

@@ -63,7 +63,7 @@ export function previewHtml(arr) {
   const A = austria(), g = groups(arr), b = A.border.bb, p = (b[2] - b[0]) * .03, w = b[2] - b[0] + 2 * p, u = w / 320;
   const pins = g.cities.filter(c => c.code === 'AT').reverse().map(c => { const r = pinR(c.n) * .62 * u; return `<circle cx="${c.x.toFixed(3)}" cy="${c.y.toFixed(3)}" r="${r.toFixed(3)}"/><text x="${c.x.toFixed(3)}" y="${(c.y + r * .36).toFixed(3)}" font-size="${(r * 1.05).toFixed(3)}">${c.n}</text>`; }).join('');
   const tot = g.cities.reduce((s, c) => s + c.n, 0), away = g.cities.filter(c => c.code !== 'AT').length;
-  return `<button type="button" class="card mapcard" data-act="openmap"><h4>${esc(t('map'))}</h4><svg class="mapprev" viewBox="${[b[0] - p, b[1] - p, w, b[3] - b[1] + 2 * p].map(v => v.toFixed(3)).join(' ')}" aria-hidden="true">${A.states.map(s => `<path class="st" d="${s.d}"/>`).join('')}<path class="ao" d="${A.border.d}"/><g class="pp">${pins}</g></svg>
+  return `<button type="button" class="mapcard" data-act="openmap"><svg class="mapprev" viewBox="${[b[0] - p, b[1] - p, w, b[3] - b[1] + 2 * p].map(v => v.toFixed(3)).join(' ')}" aria-hidden="true">${A.states.map(s => `<path class="st" d="${s.d}"/>`).join('')}<path class="ao" d="${A.border.d}"/><g class="pp">${pins}</g></svg>
     <p>${esc(t('mapSum', tot, g.cities.length, away))}${g.none.size ? ` <span class="muted">${esc(t('noPlaceVenues', g.none.size))}</span>` : ''}</p><span class="go">${esc(t('openMap'))} ›</span></button>`;
 }
 

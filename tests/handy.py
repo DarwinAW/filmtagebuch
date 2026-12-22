@@ -116,7 +116,11 @@ with sync_playwright() as p:
     # Rückblick, Plakat, Karte
     tab(g, 'review'); ok('Rückblick', g.locator('.hero .num').is_visible() and wide(g)); shot(g, 'rueckblick', True)
     g.locator('#revCtl [data-v="all"]').tap(); shot(g, 'rueckblick-alle', True)
-    g.locator('[data-act="poster"]').tap(); g.locator('#dBody img').wait_for(); g.wait_for_timeout(200); shot(g, 'plakat')
+    f = g.locator('.card', has_text='BEGLEITUNG').or_(g.locator('.card', has_text='Begleitung')).last; seen = lambda: f.locator('li:visible').count()
+    ok('Begleitung: Top 5', seen() == 5); f.locator('.unfold').tap(); ok('Alle Personen aufgeklappt', seen() == f.locator('li').count() > 15 and 'Weniger' in f.locator('.unfold').inner_text().capitalize()); f.locator('.unfold').tap(); ok('Wieder zugeklappt', seen() == 5)
+    g.locator('.lands summary').first.tap(); ok('Land zeigt Städte', g.locator('.lands details[open] li').count() >= 3)
+    ok('Teilen-Symbol nur im Rückblick', g.locator('#share').is_visible() and g.locator('#lens').is_hidden()); g.evaluate('scrollTo(0,0)')
+    g.locator('#share').tap(); g.locator('#dBody img').wait_for(); g.wait_for_timeout(200); shot(g, 'plakat')
     with g.expect_download() as d: g.locator('#dMain').tap()
     ok('Plakat als Bild', d.value.suggested_filename.endswith('.png')); g.locator('#dBack').tap()
     g.locator('[data-act="openmap"]').tap(); g.wait_for_timeout(300); ok('Karte mit Pins', g.locator('.pin').count() >= 3); shot(g, 'karte')
@@ -169,7 +173,7 @@ with sync_playwright() as p:
     text = g.locator('#home').inner_text(); ok('Kein deutscher Text übrig', not re.search(r'\b(und|mit|neu|Kino|Filme|Jänner|Sicherung|gesehen)\b', re.sub(r'(Der|Endgültiger|Kino|Lichtspiele)[^\n]*', '', text)), re.findall(r'\b(?:und|mit|neu|Kino|Filme|Jänner|Sicherung|gesehen)\b.{0,30}', re.sub(r'(Der|Endgültiger|Kino|Lichtspiele)[^\n]*', '', text))[:5])
     ok('Tippflächen mindestens 48 px', not small, small[:8])
     g.locator('#fab').tap(); g.locator('#fCinema').tap(); ok('Eintragsblatt englisch', wide(g)); shot(g, 'en-blatt'); g.locator('#fCancel').tap()
-    tab(g, 'review'); g.locator('#revCtl [data-v="all"]').tap(); g.locator('[data-act="poster"]').tap(); g.locator('#dBody img').wait_for(); g.wait_for_timeout(200); shot(g, 'en-plakat'); g.locator('#dBack').tap()
+    tab(g, 'review'); g.locator('#revCtl [data-v="all"]').tap(); g.locator('#revBody [data-act="poster"]').tap(); g.locator('#dBody img').wait_for(); g.wait_for_timeout(200); shot(g, 'en-plakat'); g.locator('#dBack').tap()
     ok('Keine Fehler (englisch)', not g.errs and not g.ext, (g.errs, g.ext)); c.close()
 
     # Bewegung reduzieren, Android: Sicherung als .txt über das Teilen-Menü
