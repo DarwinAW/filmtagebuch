@@ -7,6 +7,7 @@ import { findCity, placed } from './cities.js';
 import { seg, chips, options, paint, act, say, dialog, dialogMsg, closeDialog, parkDialog, refreshPage, offerUndo, changed, errText } from './ui.js';
 import * as backup from './archive.js';
 import * as map from './map.js';
+import * as sync from './sync.js';
 
 const D = store.data, S = { mode: 'all', year: null };
 let persist = null;
@@ -16,15 +17,17 @@ const row = (act, v, name, small, o = {}) => `<button type="button" class="vrow$
 export function render() {
   const p = (k, small, pre) => row('page', k, t(PAGES[k].name), small, { big: true, pre });
   paint($('#moreBody'), `<div class="langrow"><span>${esc(t('language'))}</span>${seg('lang', [['de', 'Deutsch'], ['en', 'English']], lang())}</div>
-    <div class="menu">${p('colors', t('themes')[self.THEME.get()], '<i class="swatch" aria-hidden="true"></i>')}${p('backup', backup.lastText())}${p('export', t('exportHint'))}${p('rename', t('renameHint'))}</div>
+    <div class="menu">${p('account', syncText())}${p('colors', t('themes')[self.THEME.get()], '<i class="swatch" aria-hidden="true"></i>')}${p('backup', backup.lastText())}${p('export', t('exportHint'))}${p('rename', t('renameHint'))}</div>
     <p class="muted small foot">Filmtagebuch · ${esc(t('version', self.APP_VERSION))}</p>`);
 }
 
 /* ---------- Seiten ---------- */
 const PAGES = {
+  account: { name: 'account', html: () => D.settings.sync ? `<p>${esc(t('signedInAs'))} <b>${esc(D.settings.sync.email)}</b></p><p class="syncstate">${esc(syncText())}</p><button type="button" class="btn primary block" data-act="syncnow">${esc(t('syncNow'))}</button><button type="button" class="btn block" data-act="logout">${esc(t('signOut'))}</button><p class="muted small">${esc(t('syncHint'))}</p>`
+    : `<p>${esc(t('accountText'))}</p><label class="lab" for="acMail">${esc(t('email'))}</label><input class="txt" id="acMail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"><label class="lab" for="acPass">${esc(t('password'))}</label><input class="txt" id="acPass" type="password" autocomplete="current-password"><button type="button" class="btn primary block" data-act="login">${esc(t('signIn'))}</button><button type="button" class="btn block" data-act="forgot">${esc(t('forgot'))}</button><p class="muted small">${esc(t('accountHint'))}</p>` },
   colors: { name: 'colors', html: () => `<div class="themes">${self.THEME.LIST.map(id => `<button type="button" class="theme" data-theme="${id}" data-act="theme" data-v="${id}" aria-pressed="${self.THEME.get() === id}"><i aria-hidden="true"></i><span>${esc(t('themes')[id])}</span><b aria-hidden="true"></b></button>`).join('')}</div>` },
   backup: { name: 'backup', html: () => `<p>${esc(backup.lastText())} ${esc(t('nFilmsStored', live(D).length))}</p><button type="button" class="btn primary block" data-act="backup"${D.entries.length ? '' : ' disabled'}>${esc(t('backupNow'))}</button><button type="button" class="btn block" data-act="restore">${esc(t('restore'))}</button>
-    <p class="muted small">${esc(t('backupHint'))}</p><p class="muted small">${esc(t(persist === true ? 'persistYes' : persist === false ? 'persistNo' : 'persistUnknown'))}</p>` },
+    <p class="muted small">${esc(t(D.settings.sync ? 'backupHintSync' : 'backupHint'))}</p><p class="muted small">${esc(t(persist === true ? 'persistYes' : persist === false ? 'persistNo' : 'persistUnknown'))}</p>` },
   export: { name: 'textExport', html: () => {
     const now = today().slice(0, 4), ys = years(D, now); if (!ys.includes(S.year)) S.year = now;
     return seg('exmode', [['all', t('all')], ['new', t('new')], ['cinema', t('cinema')]], S.mode) + chips('exyear', ys.map(y => [y, y]), S.year) + `<textarea class="txt area" id="exText" readonly aria-label="${esc(t('textExport'))}">${esc(exportText(D, S.mode, S.year))}</textarea><button type="button" class="btn primary block" data-act="copy">${esc(t('copy'))}</button>`;
@@ -100,6 +103,46 @@ async function readBackup(file) {
   $('#dBody').querySelectorAll('.choice').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; dialogMsg(''); $('#dBody').querySelectorAll('.choice').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
 }
 
+/* ---------- Konto ---------- */
+export function syncText() {
+  const s = sync.state, l = D.settings.lastSync, d = l && new Date(l), p = n => String(n).padStart(2, '0');
+  if (!D.settings.sync) return t('syncOff');
+  if (s.status === 'busy') return t('syncBusy');
+  if (s.status === 'login') return t('syncLogin');
+  if (s.status === 'error') return t('syncError', s.code);
+  if (s.status === 'offline') return t('syncOffline');
+  return d ? t('syncLast', `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` === today() ? t('today') : fmtDate(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`), `${p(d.getHours())}:${p(d.getMinutes())}`) : t('syncBusy');
+}
+// Nur den Text ändern, damit offene Felder und Knöpfe bleiben
+export function syncStatus() {
+  const a = $('#moreBody [data-act="page"][data-v="account"] small'), b = $('#dBody .syncstate');
+  for (const x of [a, b]) if (x) x.textContent = syncText();
+}
+const LOGIN_ERR = { offline: 'errOffline', INVALID_LOGIN_CREDENTIALS: 'errLogin', INVALID_PASSWORD: 'errLogin', EMAIL_NOT_FOUND: 'errLogin', INVALID_EMAIL: 'errEmail', MISSING_EMAIL: 'errEmail', MISSING_PASSWORD: 'errLogin', USER_DISABLED: 'errDisabled', TOO_MANY_ATTEMPTS_TRY_LATER: 'errTooMany' };
+const loginErr = e => LOGIN_ERR[e.code] ? t(LOGIN_ERR[e.code]) : t('syncError', e.code || e.name);
+async function login(v, b) {
+  const email = $('#acMail').value.trim(), pass = $('#acPass').value;
+  if (!email || !pass) return dialogMsg(t('errBothFields'));
+  dialogMsg(''); b.disabled = true; b.textContent = t('syncBusy');
+  try {
+    const s = await sync.signIn(email, pass), mine = live(D).length;
+    const go = async () => { await s.finish(); persist = await store.persistState(true); closeDialog(true); changed(); if (sync.state.status === 'ok') say(t('signedIn')); };
+    if (!mine) return await go();
+    dialog({ title: t('joinTitle'), back: t('cancel'), main: t('joinDo'), html: `<ul class="toplist"><li><span>${esc(t('onDevice'))}</span><b>${fmtNum(mine)}</b></li><li><span>${esc(t('inAccount'))}</span><b>${fmtNum(s.count)}</b></li></ul><p>${esc(t(s.count ? 'joinText' : 'joinUpload'))}</p>`,
+      go: async () => { try { await go(); } catch (e) { dialogMsg(e.code === 'offline' ? loginErr(e) : errText(e)); } } });
+  } catch (e) { dialogMsg(loginErr(e)); if (b.isConnected) { b.disabled = false; b.textContent = t('signIn'); } }
+}
+async function forgot(v, b) {
+  const email = $('#acMail').value.trim(); if (!email) return dialogMsg(t('errEmail'));
+  b.disabled = true;
+  try { await sync.resetPassword(email); say(t('resetSent')); } catch (e) { dialogMsg(loginErr(e)); } finally { b.disabled = false; }
+}
+async function logout() {
+  let n = 0; try { n = await sync.pending(); } catch (e) { return say(errText(e), { err: true }); }
+  dialog({ title: t('signOut'), back: t('cancel'), main: t('signOut'), html: `<p>${esc(t('signOutText'))}</p>${n ? `<p class="warnbox">${esc(t('signOutOpen', n))}</p>` : ''}`,
+    go: async () => { try { await sync.signOut(); closeDialog(true); changed(); say(t('signedOut')); } catch (e) { dialogMsg(errText(e)); } } });
+}
+
 async function rename() {
   const from = clean($('#rnFrom').value), to = clean($('#rnTo').value); if (!from || !to) return say(t('errBoth'), { err: true });
   const all = live(D), exact = all.filter(e => e.title === from), hits = exact.length ? exact : all.filter(e => norm(e.title) === norm(from));
@@ -114,7 +157,7 @@ async function copy() {
 export const askPersist = async () => { persist = await store.persistState(true); };
 export function init() { $('#file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) readBackup(f); }); }
 export const acts = {
-  exmode: v => { S.mode = v; refreshPage(); }, exyear: v => { S.year = v; refreshPage(); }, page, copy, rename, venue: v => venue(v), person: v => person(v),
+  exmode: v => { S.mode = v; refreshPage(); }, exyear: v => { S.year = v; refreshPage(); }, page, copy, rename, login, forgot, logout, syncnow: () => sync.run(), venue: v => venue(v), person: v => person(v),
   backup: async () => { try { if (await backup.share()) changed(); } catch (e) { say(errText(e), { err: true }); } },
   restore: () => $('#file').click(),
   remove: v => { const i = v.indexOf(':'), kind = v.slice(0, i), o = byId(D[kind], v.slice(i + 1)); closeDialog(); act(() => store.commit({ [kind]: [{ ...o, active: false }] }), t('removed')); },

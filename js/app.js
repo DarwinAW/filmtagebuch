@@ -7,6 +7,7 @@ import * as review from './review.js';
 import * as map from './map.js';
 import * as more from './more.js';
 import * as anim from './anim.js';
+import * as sync from './sync.js';
 import { reminder } from './archive.js';
 import { live, venueOf, namesOf } from './model.js';
 import { onChange, changed, offerUndo, say, seg, errText, hush, refreshPage } from './ui.js';
@@ -19,7 +20,7 @@ function render() {
   banners();
   const first = ui.ready && ui.tab === 'lists' && !live(store.data).length;
   $('#welcome').hidden = !first; $('#listWrap').hidden = first || !ui.ready; $('#loading').hidden = ui.ready || !!ui.loadErr;
-  if (first) $('#welcome').innerHTML = `<h2>${esc(t('welcome'))}</h2><p>${esc(t('welcomeText'))}</p>${seg('lang', [['de', 'Deutsch'], ['en', 'English']], lang())}<p>${esc(t('welcomeLocal'))}</p><button type="button" class="btn block" data-act="restore">${esc(t('restore'))}</button>`;
+  if (first) $('#welcome').innerHTML = `<h2>${esc(t('welcome'))}</h2><p>${esc(t('welcomeText'))}</p>${seg('lang', [['de', 'Deutsch'], ['en', 'English']], lang())}<p>${esc(t('welcomeLocal'))}</p><button type="button" class="btn block" data-act="restore">${esc(t('restore'))}</button><button type="button" class="btn block" data-act="page" data-v="account">${esc(t('signInWith'))}</button>`;
   if (ui.ready && !first) VIEWS[ui.tab].render();
   if (ui.tab !== 'review') $('#share').hidden = true;
   $('#lens').hidden = !ui.ready || first || ui.tab !== 'lists';
@@ -37,6 +38,7 @@ function banners() {
     (ui.loadErr ? b(t('errLoad', ui.loadErr), 'retry', 'retry', true) : '') +
     (ui.update ? b(t('updateText'), 'update', 'update') : '') +
     (standalone() ? '' : ui.install ? b(t('installText'), 'install', 'install') : isIos() ? b(t('installIos')) : '') +
+    (sync.state.status === 'login' ? b(t('syncLogin'), 'account', 'signIn', true) : sync.state.status === 'error' ? b(t('syncError', sync.state.code), 'syncnow', 'retry', true) : '') +
     (due ? b(due, 'backup', 'backupShort') : '');
 }
 function showErr(e) {
@@ -54,6 +56,7 @@ const ACTS = {
   tab: v => { if (ui.tab === v) { scrollTo(0, 0); return; } ui.tab = v; render(); scrollTo(0, 0); },
   lang: async v => { setLang(v); applyTexts(document); render(); try { await store.setSetting('language', v); } catch (e) { say(errText(e), { err: true }); } },
   theme: async v => { self.THEME.set(v); render(); try { await store.setSetting('theme', v); } catch (e) { say(errText(e), { err: true }); } },
+  account: () => more.page('account'),
   mapfix: () => { map.close(); more.page('venues'); },
   retry: () => start(), reload: () => location.reload(),
   update: () => { asked = true; if (ui.update) ui.update.postMessage('update'); },
@@ -85,9 +88,24 @@ async function start() {
   render();
   // Auch wenn die Datenbank klemmt: ein vorhandener Entwurf kommt immer zurück.
   if (!sheet.isOpen()) { const d = await store.loadDraft(); if (d) sheet.open(d); }
+  if (ui.ready && !syncing) { syncing = true; sync.start({ status: () => { banners(); more.syncStatus(); }, data: remote }); }
   await fonts;
   document.documentElement.dataset.ready = '1';
 }
+
+/* ---------- Abgleich ---------- */
+let syncing = false, later = 0;
+// Neues vom anderen Gerät zeigen, aber nie eine offene Seite unter den Fingern neu zeichnen
+function remote() {
+  clearTimeout(later);
+  if (!$('#dialog').hidden || !$('#mapWrap').hidden) { later = setTimeout(remote, 1500); return; }
+  render();
+}
+// Browser und Home-Bildschirm zugleich offen: beim Zurückkehren zuerst den neueren Stand laden
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !ui.ready || !store.dataChanged()) return;
+  try { await store.load(); remote(); } catch (e) { showErr(e); }
+});
 
 /* ---------- Offline und Updates ---------- */
 let asked = false;

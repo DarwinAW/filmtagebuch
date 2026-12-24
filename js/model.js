@@ -5,7 +5,7 @@ import { countryName, countryNames } from './countries.js';
 
 export const ym = e => e.date.slice(0, 7);
 export const dayOf = e => e.date.length > 7 ? +e.date.slice(8, 10) : null;
-const bySeq = (x, y) => { const a = ym(x), b = ym(y); return a < b ? -1 : a > b ? 1 : x.seq - y.seq; };
+const bySeq = (x, y) => { const a = ym(x), b = ym(y); return a < b ? -1 : a > b ? 1 : x.seq - y.seq || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0); };
 export const sorted = list => list.slice().sort(bySeq);
 export const live = D => sorted(D.entries.filter(e => !e.deletedAt));
 export const byId = (list, id) => list.find(x => x.id === id) || null;
@@ -75,7 +75,11 @@ export function mergeData(D, F, now) {
     if (twin && twin.length) { twin.shift(); same++; continue; }
     out.set(e.id, e); added.add(e.id);
   }
-  // Monate mit Filmen aus beiden Beständen neu reihen: die kleinere Gruppe wird nach dem Tag einsortiert
+  weave(out, added, now);
+  return { entries: [...out.values()], venues: V.list, people: P.list, added: added.size, same };
+}
+// Monate mit Filmen aus beiden Beständen neu reihen: die kleinere Gruppe wird nach dem Tag einsortiert
+function weave(out, added, now) {
   const months = new Map();
   for (const e of sorted([...out.values()].filter(x => !x.deletedAt))) { const m = months.get(ym(e)) || { a: [], b: [] }; m[added.has(e.id) ? 'a' : 'b'].push(e); months.set(ym(e), m); }
   for (const { a, b } of months.values()) {
@@ -84,7 +88,37 @@ export function mergeData(D, F, now) {
     for (const e of rest) tmp.entries.push({ ...e, seq: seqFor(tmp, e.date, e.id) });
     sorted(tmp.entries).forEach((e, i) => { const o = out.get(e.id); if (o.seq !== i + 1) out.set(e.id, { ...o, seq: i + 1, updatedAt: now }); });
   }
-  return { entries: [...out.values()], venues: V.list, people: P.list, added: added.size, same };
+}
+/* ---------- Gerät zum ersten Mal mit dem Konto verbinden ---------- */
+// L = dieses Gerät, R = Konto. Der jüngere Stand gilt, auch bei Gelöschtem. Was nur hier existiert, kommt ins Konto,
+// außer es ist dort schon unter anderer Kennung da (gleiches Kino, gleiche Person, gleicher Film am selben Tag).
+export function joinFirst(L, R, now, newer) {
+  const out = {}, there = {}, ids = new Map(), added = new Set();
+  for (const k of ['entries', 'venues', 'people']) {
+    there[k] = new Map(R[k].map(x => [x.id, x])); out[k] = new Map(there[k]);
+    for (const x of L[k]) { const r = there[k].get(x.id); if (!r || newer(x, r) < 0) out[k].set(x.id, x); }
+  }
+  const same = { venues: (x, y) => norm(x.name) === norm(y.name) && norm(x.city) === norm(y.city), people: (x, y) => norm(x.name) === norm(y.name) };
+  for (const k of ['venues', 'people']) for (const x of L[k]) {
+    if (there[k].has(x.id)) continue;
+    const twin = R[k].find(y => same[k](x, y)); if (!twin) continue;
+    ids.set(x.id, twin.id); out[k].delete(x.id);
+    if (x.active && !out[k].get(twin.id).active) out[k].set(twin.id, { ...twin, active: true, updatedAt: now });
+  }
+  const key = e => norm(e.title) + '|' + e.date + '|' + e.cinema, spare = new Map(), here = new Set(L.entries.map(e => e.id));
+  for (const e of live(R)) if (!here.has(e.id)) spare.set(key(e), (spare.get(key(e)) || 0) + 1);
+  for (const e of [...out.entries.values()]) {
+    if (there.entries.get(e.id) === e) continue;
+    if (!there.entries.has(e.id) && !e.deletedAt) {
+      if (spare.get(key(e))) { spare.set(key(e), spare.get(key(e)) - 1); out.entries.delete(e.id); continue; }
+      added.add(e.id);
+    }
+    if (ids.has(e.venueId) || e.personIds.some(i => ids.has(i))) out.entries.set(e.id, { ...e, venueId: ids.get(e.venueId) || e.venueId, personIds: [...new Set(e.personIds.map(i => ids.get(i) || i))], updatedAt: now });
+  }
+  weave(out.entries, added, now);
+  const dirty = {};
+  for (const k in out) for (const x of out[k].values()) if (there[k].get(x.id) !== x) dirty[k + ':' + x.id] = x.updatedAt;
+  return { entries: [...out.entries.values()], venues: [...out.venues.values()], people: [...out.people.values()], dirty };
 }
 // Zuerst die zwei zuletzt genutzten, danach nach Häufigkeit
 export function rank(D, kind) {
