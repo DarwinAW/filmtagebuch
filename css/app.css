@@ -32,7 +32,7 @@ h2,h3,h4{margin:0;font-weight:900;font-family:var(--f-head);line-height:1.15;ove
 .banner.err{background:var(--rose);border:2px solid var(--err)}
 .banner span{min-width:0;overflow-wrap:anywhere}
 .banner .btn{flex:none}
-.ctl{display:grid;gap:12px;margin-bottom:16px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:16px}
 .ctl:empty{display:none}
 .seg{display:flex;border:2px solid var(--ink);background:var(--surface);box-shadow:3px 3px 0 var(--ink)}
 .seg button{flex:1;min-width:0;min-height:48px;border:0;background:none;padding:4px 6px;font:600 15px/1.1 var(--f-label);letter-spacing:.09em;text-transform:uppercase}
@@ -43,6 +43,40 @@ h2,h3,h4{margin:0;font-weight:900;font-family:var(--f-head);line-height:1.15;ove
 .card .chips{margin:10px -16px}
 .pill{flex:none;min-height:48px;min-width:48px;border:1.5px solid var(--ink);background:var(--surface);padding:0 13px;font:500 15px/1 var(--f-label);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 .pill[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:2px 2px 0 var(--accent)}
+
+/* Jahre als Filmstreifen, „Alle Jahre“ als Filmdose */
+.reel{display:flex;align-items:center;margin:0 -16px 0 0;height:92px}
+.can{position:relative;z-index:1;flex:none;width:84px;height:84px;border-radius:50%;border:2.5px solid var(--ink);padding:0 12px;margin-right:-14px;background:var(--surface);color:var(--ink);font:600 13px/1.1 var(--f-label);letter-spacing:.06em;text-transform:uppercase;box-shadow:inset 0 0 0 4px var(--surface),inset 0 0 0 5.5px var(--ink)}
+.can[aria-pressed=true]{background:var(--main);color:var(--on-main);box-shadow:inset 0 0 0 4px var(--main),inset 0 0 0 5.5px var(--bright)}
+/* So lang wie die vorhandenen Jahre: Vorspann, Bilder und Schnittkante tragen das Schwarz selbst */
+.strip{flex:0 1 auto;min-width:0;display:flex;overflow-x:auto;scrollbar-width:none;height:80px;scroll-snap-type:x proximity;scroll-padding:0 22px}
+.strip::before{content:"";flex:none;width:20px;background:var(--ink)}
+.strip::after{content:"";flex:none;width:12px;background:var(--ink);clip-path:polygon(0 0,100% 0,45% 12.5%,100% 25%,45% 37.5%,100% 50%,45% 62.5%,100% 75%,45% 87.5%,100% 100%,0 100%)}
+.strip::-webkit-scrollbar{display:none}
+.strip.alone{margin-left:-16px}
+.strip.alone::before{width:13px}
+@media(min-width:680px){.strip.alone{margin-left:0}}
+.frame{position:relative;flex:none;width:88px;height:80px;border:0;padding:14px 3px;background:repeating-linear-gradient(90deg,transparent 0 4px,var(--bg) 4px 11px,transparent 11px 14.66px) 0 4px/100% 6px no-repeat,repeating-linear-gradient(90deg,transparent 0 4px,var(--bg) 4px 11px,transparent 11px 14.66px) 0 70px/100% 6px no-repeat,var(--ink);scroll-snap-align:center}
+.frame span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:52px;border-radius:4px;background:rgba(255,255,255,.16);color:var(--bg);font:400 22px/1 var(--f-mast)}
+.frame small{font:500 11.5px/1 var(--f-label);letter-spacing:.05em}
+.frame[aria-pressed=true] span{background:var(--bright);color:var(--ink)}
+
+/* Monate: Balken */
+.months{border:2px solid var(--ink);background:var(--surface);padding:10px 8px 0;box-shadow:3px 3px 0 var(--ink)}
+.mhead{display:flex;justify-content:space-between;align-items:center;min-height:24px;padding:0 4px;font:600 13px/1.2 var(--f-label);letter-spacing:.07em;text-transform:uppercase}
+.mhead h4{font:inherit}
+.mhead button{border:0;background:none;min-height:48px;margin:-12px 0;padding:0;color:var(--main);font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;text-underline-offset:4px}
+.months .muted{padding:7px 4px 9px;border-top:1px dotted var(--muted);font-size:13.5px}
+.cols{display:flex}
+.cols button{flex:1;min-width:0;height:122px;border:0;background:none;padding:0 2px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center}
+.cols em{font:500 13px/1 var(--f-label);color:var(--ink);font-style:normal;margin-bottom:3px}
+.cols i{display:block;background:var(--accent);border:1.5px solid var(--ink);border-bottom:0;min-height:0}
+.cols span{border-top:2px solid var(--ink);margin:0 -2px;padding:7px 0 9px;font:600 13px/1 var(--f-label);color:var(--ink)}
+.cols [aria-pressed=true] i{background:var(--main)}
+.cols [aria-pressed=true] span{background:var(--ink);color:var(--bg)}
+.cols.picked button:not([aria-pressed=true]) i{opacity:.45}
+.cols button:disabled{cursor:default}.cols button:disabled i{display:none}.cols button:disabled span{color:var(--muted)}
+
 
 /* Suche und Listen */
 .search{position:relative;margin-bottom:14px}

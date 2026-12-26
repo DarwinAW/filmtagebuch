@@ -3,10 +3,11 @@ import { t, lang, fmtNum } from './i18n.js';
 import * as store from './store.js';
 import { statsOf, period, years, nthMap, tags, live, dayOf } from './model.js';
 import { countryName } from './countries.js';
-import { chips, paint, dialog, shareFile, say } from './ui.js';
+import { strip, paint, paintStrip, dialog, shareFile, say } from './ui.js';
 import * as map from './map.js';
 
 const D = store.data, S = { y: null, m: 0 };
+let thisYear = null;
 export const current = () => period(D, S.y || today().slice(0, 4), S.m);
 
 const bars = (vals, labels, hi) => { const max = Math.max(1, ...vals); return `<div class="bars">${vals.map((v, i) => `<div class="${i === hi ? 'hi' : ''}"><em>${v ? fmtNum(v) : ''}</em><i data-css="height:${Math.round(v / max * 100)}%"></i><span>${esc(labels[i])}</span></div>`).join('')}</div>`; };
@@ -17,17 +18,25 @@ const folded = list => list.length <= 6 ? top(list) : `<div class="fold">${top(l
 const card = (key, body) => `<section class="card"><h4>${esc(t(key))}</h4>${body}</section>`;
 const monthYear = m => t('months')[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
 
+// Filme pro Monat, zugleich die Auswahl: ein Balken zeigt den Monat, noch ein Tipp wieder das ganze Jahr
+function monthBars(vals) {
+  const M = t('months'), max = Math.max(...vals), hi = vals.indexOf(max);
+  return `<section class="months${S.m ? ' picked' : ''}"><div class="mhead"><h4>${esc(S.m ? M[S.m - 1] : t('perMonth'))}</h4>${S.m ? `<button type="button" data-act="rmonth" data-v="0">${esc(t('wholeYear'))}</button>` : ''}</div>
+    <div class="cols">${vals.map((n, i) => `<button type="button" aria-pressed="${S.m === i + 1}" aria-label="${esc(M[i])}: ${esc(t('nFilms', n))}" data-act="rmonth" data-v="${i + 1}"${n ? '' : ' disabled'}><em>${n ? fmtNum(n) : ''}</em><i data-css="height:${max ? Math.round(n / max * 64) : 0}px"></i><span>${esc(M[i][0])}</span></button>`).join('')}</div>${max ? `<p class="muted">${esc(t('bestMonth'))}: ${esc(M[hi])} (${max})</p>` : ''}</section>`;
+}
+
 export function render() {
-  const now = today().slice(0, 4), ys = years(D, now); if (S.y !== 'all' && !ys.includes(S.y)) { S.y = now; S.m = 0; }
+  const now = today().slice(0, 4), ys = years(D, now), all = live(D);
+  if (S.y !== 'all' && !ys.includes(S.y) || S.y === thisYear && now !== thisYear) { S.y = now; S.m = 0; }
+  thisYear = now;   // blieb die App über Silvester offen, geht es im neuen Jahr weiter
+  if (S.m && !current().arr.length) S.m = 0;
   const P = current(), st = statsOf(D, P.arr);
-  const keep = [...document.querySelectorAll('#revCtl .chips')].map(c => c.scrollLeft);
-  $('#revCtl').innerHTML = chips('ryear', [['all', t('allYears')], ...ys.map(y => [y, y])], S.y) + (S.y === 'all' ? '' : chips('rmonth', [['0', t('wholeYear')], ...t('monthsShort').map((m, i) => [String(i + 1), m])], String(S.m)));
-  document.querySelectorAll('#revCtl .chips').forEach((c, i) => { c.scrollLeft = keep[i] || 0; });
+  const byYear = y => all.filter(e => e.date.startsWith(y));
+  paintStrip($('#revCtl'), strip('ryear', ys.map(y => [y, byYear(y).length]), S.y, true) + (S.y === 'all' ? '' : monthBars(byYear(S.y).reduce((v, e) => { v[+e.date.slice(5, 7) - 1]++; return v; }, Array(12).fill(0)))));
   let h = `<section class="card hero"><h4>${esc(P.label)}</h4><div class="num">${fmtNum(st.total)}<span>${esc(t('filmWord', st.total))}</span></div>
     <div class="trio"><div><b>${fmtNum(st.neu)}</b><small>${esc(t('isNew'))}</small></div><div><b>${fmtNum(st.rep)}</b><small>${esc(t('repeated'))}</small></div><div><b>${fmtNum(st.kino)}</b><small>${esc(t('inCinema'))}</small></div></div></section>`;
   $('#share').hidden = !st.total;
-  if (!st.total) { paint($('#revBody'), h + `<p class="empty">${esc(t('emptyPeriod'))}</p>`); return; }
-  if (P.kind === 'year') { const hi = st.byMonth.indexOf(Math.max(...st.byMonth)); h += card('perMonth', bars(st.byMonth, t('months').map(m => m[0]), hi) + `<p class="muted">${esc(t('bestMonth'))}: ${esc(t('months')[hi])} (${st.byMonth[hi]})</p>`); }
+  if (!st.total) { paint($('#revBody'), h + `<p class="empty">${esc(t('emptyPeriod'))}</p>` + (ys[ys.indexOf(S.y) + 1] ? `<button type="button" class="btn block" data-act="ryear" data-v="${ys[ys.indexOf(S.y) + 1]}">${esc(t('seeYear', ys[ys.indexOf(S.y) + 1]))}</button>` : '')); return; }
   if (P.kind === 'month') { const nth = nthMap(D); h += card('theFilms', `<ul class="toplist">${P.arr.map(e => li(esc(e.title), `<em>${esc(tags(e, nth).join(', '))}</em>`)).join('')}</ul>`); }
   if (P.kind === 'all') h += card('bestMonth', `<p>${esc(t('monthWith', monthYear(st.best[0]), st.best[1]))}</p>`);
   h += card('mostSeen', st.top.length ? top(st.top.slice(0, 6).map(o => [o.title, o.n])) : `<p class="muted">${esc(t('noRepeat'))}</p>`);
@@ -40,8 +49,8 @@ export function render() {
   }
   if (st.wdKnown) { const hi = st.wd.indexOf(Math.max(...st.wd)); h += card('weekdays', bars(st.wd, t('weekdaysShort'), hi) + `<p class="muted">${esc(t('wdNote', st.wdKnown, st.total))}</p>`); }
   if (P.kind !== 'month') {
-    const all = live(D), yc = ys.slice().reverse().map(y => { const a = all.filter(e => e.date.startsWith(y)); return { y, n: a.length, neu: a.filter(e => e.isNew).length, kino: a.filter(e => e.cinema).length }; });
-    if (yc.length > 1) h += card('compare', bars(yc.map(x => x.n), yc.map(x => x.y), P.kind === 'year' ? yc.findIndex(x => x.y === S.y) : -1) + `<ul class="toplist">${yc.reverse().map(x => li(x.y, `<em>${esc(t('yearLine', x.n, x.neu, x.kino))}</em>`)).join('')}</ul>`);
+    const yc = ys.slice().reverse().map(y => { const a = byYear(y); return { y, n: a.length, neu: a.filter(e => e.isNew).length, kino: a.filter(e => e.cinema).length }; });
+    if (yc.length > 1) h += card('compare', bars(yc.map(x => x.n), yc.map(x => yc.length > 8 ? '’' + x.y.slice(2) : x.y), P.kind === 'year' ? yc.findIndex(x => x.y === S.y) : -1) + `<ul class="toplist">${yc.reverse().map(x => li(x.y, `<em>${esc(t('yearLine', x.n, x.neu, x.kino))}</em>`)).join('')}</ul>`);
   }
   h += `<button type="button" class="btn primary block" data-act="poster">${esc(t('shareImage'))}</button>`;
   paint($('#revBody'), h);
@@ -91,6 +100,6 @@ async function poster() {
     go: async () => { const r = await shareFile(blob, `filmtagebuch-${label.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.png`, 'Filmtagebuch'); if (r === 'saved') say(t('imageSaved')); } });
 }
 export const acts = {
-  ryear: v => { S.y = v; if (v === 'all') S.m = 0; render(); }, rmonth: v => { S.m = +v; render(); }, poster,
+  ryear: v => { S.y = v; if (v === 'all') S.m = 0; render(); }, rmonth: v => { S.m = S.m === +v ? 0 : +v; render(); }, poster,
   unfold: (n, b) => { const open = b.parentElement.classList.toggle('all'); b.setAttribute('aria-expanded', open); b.textContent = t(open ? 'showLess' : 'showAll', n); if (!open) b.closest('.card').scrollIntoView({ block: 'nearest' }); },
 };

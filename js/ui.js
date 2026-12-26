@@ -1,5 +1,5 @@
 import { $, esc } from './util.js';
-import { t } from './i18n.js';
+import { t, fmtNum } from './i18n.js';
 
 /* ---------- Darstellung ---------- */
 // Maße und Positionen über data-css setzen, weil die Sicherheitsregeln der Seite style-Attribute sperren
@@ -10,6 +10,16 @@ export function paint(el, html) {
 export const options = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`).join('');
 export const seg = (act, list, sel) => `<div class="seg">${list.map(([v, l]) => `<button type="button" aria-pressed="${v === sel}" data-act="${act}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>`;
 export const chips = (act, list, sel) => `<div class="chips">${list.map(([v, l]) => `<button type="button" class="pill" aria-pressed="${v === sel}" data-act="${act}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>`;
+// Jahre als Filmstreifen: list = [[Jahr, Anzahl]], all = zusätzlich „Alle Jahre“ als Filmdose links
+export const strip = (act, list, sel, all) => `<div class="reel">${all ? `<button type="button" class="can" aria-pressed="${sel === 'all'}" data-act="${act}" data-v="all">${esc(t('allYears'))}</button>` : ''}<div class="strip${all ? '' : ' alone'}">${list.map(([y, n]) => `<button type="button" class="frame" aria-pressed="${y === sel}" data-act="${act}" data-v="${esc(y)}"><span>${esc(y)}<small>${fmtNum(n)} ${esc(t('filmWord', n))}</small></span></button>`).join('')}</div></div>`;
+// Neu zeichnen, ohne dass der Streifen springt. Das gewählte Jahr rückt nur in die Mitte, wenn es nicht ganz zu sehen ist.
+export function paintStrip(el, html) {
+  const old = el.querySelector('.strip'), x = old ? old.scrollLeft : 0; paint(el, html);
+  const s = el.querySelector('.strip'), f = s && s.querySelector('[aria-pressed=true]'); if (!s) return;
+  s.scrollLeft = x; if (!f) return;
+  const a = s.getBoundingClientRect(), b = f.getBoundingClientRect();
+  if (b.left < a.left + 13 || b.right > a.right) s.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
+}
 
 /* ---------- Ebenen: nur die oberste ist bedienbar ---------- */
 const LAYERS = ['home', 'mapWrap', 'dialog', 'sheet', 'picker'];
