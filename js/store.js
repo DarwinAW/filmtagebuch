@@ -192,7 +192,7 @@ export async function waiting() {
 export async function sent(list) {
   await run(['settings'], 'readwrite', tx => {
     const s = tx.objectStore('settings');
-    s.get('dirty').onsuccess = e => { const d = (e.target.result || {}).value || {}; for (const x of list) if (d[x.key] === x.rec.updatedAt) delete d[x.key]; s.put({ key: 'dirty', value: d }); };
+    s.get('dirty').onsuccess = e => { const d = (e.target.result || {}).value || {}; for (const x of list) if (d[x.key] <= x.rec.updatedAt) delete d[x.key]; s.put({ key: 'dirty', value: d }); };
   });
 }
 

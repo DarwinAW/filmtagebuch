@@ -84,6 +84,7 @@ export default {
   filmWord: n => n === 1 ? 'film' : 'films',
   repeated: 'rewatched',
   emptyPeriod: 'There are no entries for this period yet.',
+  seeYear: y => `View ${y}`,
   perMonth: 'Films per month', bestMonth: 'Busiest month', theFilms: 'The films', mostSeen: 'Most watched',
   monthWith: (m, n) => `${m} with ${pl(n, 'film', 'films')}`,
   noRepeat: 'No film seen more than once.',

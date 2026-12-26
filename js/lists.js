@@ -2,18 +2,21 @@ import { $, esc, today, norm } from './util.js';
 import { t, fmtDate, fmtNum, withText } from './i18n.js';
 import * as store from './store.js';
 import { LIST_NAMES, live, years, nthMap, filterList, byMonth, dayOf, tags, ticketLine, search, agoText, venueOf, namesOf } from './model.js';
-import { seg, chips, paint } from './ui.js';
+import { seg, strip, paint, paintStrip } from './ui.js';
 
 const S = { mode: 'all', year: null, open: false, q: '', cinema: false, fresh: false };
 const D = store.data;
+let thisYear = null;
 
 export function render() {
-  const now = today().slice(0, 4), ys = years(D, now); if (!ys.includes(S.year)) S.year = now;
+  const now = today().slice(0, 4), ys = years(D, now); if (!ys.includes(S.year) || S.year === thisYear) S.year = now;
+  thisYear = now;   // blieb die App über Silvester offen, geht es im neuen Jahr weiter
   const q = norm(S.q);
   $('#searchBar').hidden = !S.open; $('#lens').setAttribute('aria-expanded', S.open);
-  $('#listCtl').innerHTML = q
+  const count = y => filterList(live(D).filter(e => e.date.startsWith(y)), S.mode).length;
+  paintStrip($('#listCtl'), q
     ? `<div class="chips"><button type="button" class="pill" aria-pressed="${S.cinema}" data-act="fCin">${esc(t('onlyCinema'))}</button><button type="button" class="pill" aria-pressed="${S.fresh}" data-act="fNew">${esc(t('onlyNew'))}</button></div>`
-    : seg('mode', [['all', t('all')], ['new', t('new')], ['cinema', t('cinema')]], S.mode) + chips('year', ys.map(y => [y, y]), S.year);
+    : seg('mode', [['all', t('all')], ['new', t('new')], ['cinema', t('cinema')]], S.mode) + strip('year', ys.map(y => [y, count(y)]), S.year));
   paint($('#listBody'), q ? results() : list());
 }
 function list() {

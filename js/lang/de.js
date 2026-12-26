@@ -83,6 +83,7 @@ export default {
   filmWord: n => n === 1 ? 'Film' : 'Filme',
   repeated: 'wiederholt',
   emptyPeriod: 'Für diesen Zeitraum gibt es noch keine Einträge.',
+  seeYear: y => `${y} ansehen`,
   perMonth: 'Filme pro Monat', bestMonth: 'Stärkster Monat', theFilms: 'Die Filme', mostSeen: 'Meistgesehen',
   monthWith: (m, n) => `${m} mit ${n} ${n === 1 ? 'Film' : 'Filmen'}`,
   noRepeat: 'Kein Film mehr als einmal gesehen.',

@@ -1,4 +1,4 @@
-import { $, esc } from './util.js';
+import { $, esc, today } from './util.js';
 import { t, lang, setLang, deviceLang, applyTexts, withText } from './i18n.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
@@ -15,7 +15,9 @@ import { onChange, changed, offerUndo, say, seg, errText, hush, refreshPage } fr
 const ui = { tab: 'lists', ready: false, loadErr: null, jsErr: null, update: null, install: null };
 const VIEWS = { lists, review, more };
 
+let day = '';
 function render() {
+  day = today();
   for (const k in VIEWS) { $('#v-' + k).hidden = k !== ui.tab; $(`#tabs [data-v="${k}"]`).setAttribute('aria-pressed', k === ui.tab); }
   banners();
   const first = ui.ready && ui.tab === 'lists' && !live(store.data).length;
@@ -103,7 +105,8 @@ function remote() {
 }
 // Browser und Home-Bildschirm zugleich offen: beim Zurückkehren zuerst den neueren Stand laden
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !ui.ready || !store.dataChanged()) return;
+  if (document.visibilityState !== 'visible' || !ui.ready) return;
+  if (!store.dataChanged()) { if (day !== today()) remote(); return; }
   try { await store.load(); remote(); } catch (e) { showErr(e); }
 });
 

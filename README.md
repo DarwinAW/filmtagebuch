@@ -12,6 +12,7 @@ Dieses Repository ist öffentlich und enthält nur Programmcode und erfundene Te
     node tests/merge.mjs          # Sicherung mit vorhandenen Filmen zusammenführen
     node tests/join.mjs           # Gerät zum ersten Mal mit dem Konto verbinden
     node tests/sync.mjs           # zwei Geräte mit nachgebautem Online-Speicher (Playwright)
+    node tests/jahre.mjs          # Jahreswechsel, wenige und viele Jahre, Monatsbalken (Playwright)
     python3 tests/handy.py        # Durchlauf im Handy-Format (Playwright)
 
 ## Aufbau
