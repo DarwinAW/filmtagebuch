@@ -2,9 +2,12 @@
 --err:#A62B1D;--rose:#EFC9BC;
   --f-mast:"Abril Fatface",Georgia,serif;--f-head:"Playfair Display",Georgia,serif;
   --f-body:"Libre Baskerville",Georgia,serif;--f-label:"Oswald","Arial Narrow",sans-serif;
-  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+  --gap:0px;--st:calc(env(safe-area-inset-top,0px) + var(--gap));--sb:env(safe-area-inset-bottom,0px);
   color-scheme:light;
 }
+/* iPadOS und iOS legen ab Version 26 bei Apps am Home-Bildschirm einen Schleier über den oberen Rand.
+   Abschalten geht nicht, deshalb beginnt der Inhalt dort 20px tiefer. Android bleibt unverändert. */
+@supports (-webkit-touch-callout:none){@media (display-mode:standalone){:root{--gap:20px}}}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg) url(../icons/paper.png);-webkit-text-size-adjust:100%}
